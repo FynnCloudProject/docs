@@ -1,0 +1,143 @@
+---
+title: Files & Sharing
+description: Upload, organize, preview, search, restore older versions, and share files and folders in FynnCloud.
+---
+
+import DocScreenshot from '../../../components/DocScreenshot.astro';
+import searchLight from '../../../assets/user/search-light.png';
+import searchDark from '../../../assets/user/search-dark.png';
+import activityLight from '../../../assets/user/activity-light.png';
+import activityDark from '../../../assets/user/activity-dark.png';
+import shareLight from '../../../assets/user/share-light.png';
+import shareDark from '../../../assets/user/share-dark.png';
+
+Your **All Files** view is home base for every document, photo, and folder you store in FynnCloud.
+
+## Uploading Files and Folders
+
+Drag files or entire folders straight from your computer onto the FynnCloud window — or click the blue **Upload** button in the top-right corner and choose **Upload Files** or **Upload Folder**.
+
+- **Large files upload reliably:** FynnCloud automatically splits large files into smaller pieces and uploads them in parallel, retrying automatically if your Wi-Fi briefly drops.
+- **If a folder with the same name already exists:** FynnCloud asks what you'd like to do:
+  - **Merge & Replace** — combine both folders and replace matching files (previous versions of replaced files are saved automatically).
+  - **Keep Both** — upload the new folder next to the existing one with a unique name.
+  - **Cancel** — stop uploading that folder.
+
+## Creating New Files and Folders
+
+Click **+ New** in the top-right toolbar to create items directly in the current folder:
+
+- **New Folder**
+- **New document** (`.docx`)
+- **New spreadsheet** (`.xlsx`)
+- **New presentation** (`.pptx`)
+- **New text document** (`.txt`)
+- Extra options from installed apps — for example, **New Diagram** if draw.io is installed on your server.
+
+## Organizing, Selecting, and Moving Items
+
+- **Switch views & columns:** Use the view button below **+ New** to switch between list and grid layouts, sort items, or pick which columns are shown.
+- **Move by dragging:** Drag any file or folder (or several selected items at once) onto another folder — or directly onto a parent folder in the breadcrumb trail at the top.
+- **Work with multiple items:** Tick the checkboxes beside several items to open the floating Action Bar at the bottom, where you can **Download**, **Move**, **Delete** (or **Restore** / **Delete Permanently** in Trash), or **Cancel**.
+- **Right-click menu:** Right-click any item (or press and hold on a touchscreen) to **Open**, **Favorite / Unfavorite**, **Rename**, **Download**, **Share**, view **Activity**, **Move**, **Delete**, or run app actions like **Compress to ZIP** or **Share in Talk**.
+
+:::note[Want to make a duplicate copy of a file?]
+The web toolbar doesn't have a separate Duplicate button yet. To duplicate a file, download and upload it again under a new name — or copy it directly if you use the macOS/iOS app or a connected network drive.
+:::
+
+## Finding Files Instantly (`⌘K`)
+
+Click **`Search files...`** at the top of the screen — or press **`⌘K`** (Mac) / **`Ctrl+K`** (Windows & Linux) from anywhere in FynnCloud.
+
+<DocScreenshot
+  light={searchLight}
+  dark={searchDark}
+  alt="FynnCloud instant search palette showing live results for 'pro' with All, Folders, Documents, and Media filter tabs."
+  caption="Instant search matches file names — and document contents when smart search is enabled — with quick category filters."
+/>
+
+- **Filter results:** Click **All**, **Folders**, **Documents**, or **Media** to narrow what you see.
+- **Smart search included:** If your server has AI search turned on, FynnCloud automatically searches inside your documents too — not just file names.
+- **Pick up where you left off:** Before you type anything, the search box shows your recent searches and recently opened files.
+- **Jump straight to a folder:** Use `↑` and `↓` to pick a result, press `Enter` to open it, or press `⌘+Enter` (`Ctrl+Enter`) to open the folder it lives in. Click **View all results in File Explorer** if you want to browse the full list.
+
+## Viewing Photos, Videos, PDFs & Playing Music
+
+Click media files to open them right inside FynnCloud — no download required:
+
+- **Photos:** Zoom from 50% to 500%, double-click to zoom in quickly, drag to pan around, and use the `←` / `→` arrow keys to flip through photos in the same folder.
+- **Videos & PDFs:** Watch videos and flip through multi-page PDFs right in the browser.
+- **Music & Audio:** Opening an audio file starts a sleek player bar at the bottom of the screen that **keeps playing even as you browse other folders**. It shows song details and album artwork, plays through the rest of the tracks in the folder automatically, and works with your keyboard or lock-screen media controls (`Space` or `K` to play/pause, `J` / `L` to skip back or forward, `M` to mute, `N` / `P` for next or previous track).
+
+## Activity & Restoring Older Versions
+
+Whenever a file is edited or replaced, FynnCloud automatically saves a snapshot of the previous version so accidental overwrites are easy to undo.
+
+<DocScreenshot
+  light={activityLight}
+  dark={activityDark}
+  alt="Inline Activity and Version History panel showing recent sharing events and a previous version v1 with View, Download, Restore, and Delete buttons."
+  caption="Right-click any file and click Activity to inspect recent changes and restore previous versions."
+/>
+
+1. Right-click a file or folder and choose **Activity** (or click **`⋯`** while previewing an image or video).
+2. Scroll through the timeline to see edits, shares, and numbered previous versions (`v1`, `v2`, …).
+3. On any older version, use the icons on the right to:
+   - **View** the older revision,
+   - **Download** a copy of it without changing your current file,
+   - **Restore** it as the current version (your existing version is safely kept as a new snapshot first, so you never lose work), or
+   - **Delete** the older snapshot to free up space.
+
+:::tip[Trash and older versions count toward your storage]
+Deleted files stay in **Trash** for 30 days by default before being permanently removed, and FynnCloud keeps up to 30 older versions per file by default (your server administrator may adjust either number). Both Trash items and older versions count toward your **Used Space** bar — emptying Trash or deleting old snapshots frees space immediately.
+:::
+
+## Sharing Files and Folders
+
+Right-click any file or folder and click **Share** to collaborate with people on your FynnCloud server or send a link to anyone outside.
+
+<DocScreenshot
+  light={shareLight}
+  dark={shareDark}
+  alt="FynnCloud Share modal displaying Internal Shares with Nina Keller as Viewer and Lukas Weber as Editor, plus Public Links and an Instant Link button."
+  caption="Manage teammate permissions and public share links from one clean dialog."
+/>
+
+### Sharing with Teammates (Internal Shares)
+
+Under **Internal Shares**, search for a person or a group (such as a department or **All Users**) and choose what they can do:
+
+| Access Level | View & Download | Edit, Upload, Rename & Delete | Manage Who Else Has Access |
+| :--- | :---: | :---: | :---: |
+| **Viewer** | Yes (including read-only docs) | No | No |
+| **Editor** | Yes | Yes | No |
+| **Manager** | Yes | Yes | Yes |
+
+Everything shared with you appears in the sidebar under **Shared → Shared with me**, and everything you've shared is easy to review and revoke under **Shared → Shared with others**.
+
+### Sharing with Anyone (Public Links)
+
+Need to send a file or collect uploads from someone without a FynnCloud account? Under **Public Links**:
+
+- Click **Instant Link** to create and copy a shareable link in one click, or click **+ Create Share Link** to pick exact options:
+  - **View Only** — visitors can browse folders, view photos/media, and download files.
+  - **File Drop** *(folders only)* — visitors can drop/upload files into the folder without seeing anything else inside it. Great for collecting submissions or receipts.
+  - **Collaborative** — visitors can view, upload, and edit supported office documents together right in their browser.
+- **Set Expiration:** Choose **1 Day**, **7 Days**, **30 Days**, or a **Custom** date so the link expires automatically.
+- **Password Protect:** Add a password that visitors must enter before opening the link.
+
+## Handy Keyboard Shortcuts
+
+| Where | Shortcut | What It Does |
+| :--- | :--- | :--- |
+| Anywhere | `⌘K` / `Ctrl+K` | Open instant search |
+| In Search | `↑` / `↓` | Move between results |
+| In Search | `Enter` | Open the selected file or folder |
+| In Search | `⌘+Enter` / `Ctrl+Enter` | Open the folder containing the selected result |
+| Anywhere | `Esc` | Close search, menus, dialogs, or the document editor |
+| File List | `Shift+F10` | Open the right-click menu for the selected item |
+| Photo Viewer | `←` / `→` | Previous or next photo in the folder |
+| Audio Player | `Space` or `K` | Play or pause |
+| Audio Player | `J` / `L` | Skip backward / forward |
+| Audio Player | `M` | Mute / unmute |
+| Audio Player | `N` / `P` | Next / previous track |

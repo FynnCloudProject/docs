@@ -1,0 +1,122 @@
+---
+title: Apps & Network Drives
+description: Chat and call in Talk, plan schedules in Calendar, draw diagrams in draw.io, zip folders, and connect FynnCloud to Finder, Windows Explorer, or Linux.
+---
+
+import DocScreenshot from '../../../components/DocScreenshot.astro';
+import talkLight from '../../../assets/user/app-talk-light.png';
+import talkDark from '../../../assets/user/app-talk-dark.png';
+import drawioLight from '../../../assets/user/app-drawio-light.png';
+import drawioDark from '../../../assets/user/app-drawio-dark.png';
+
+FynnCloud can do much more than store files. Depending on which apps your server administrator has installed from the [FynnCloud App Store](https://apps.fynncloud.ch), you'll see extra tools in the left **App Switcher**, in the **+ New** menu, or when you right-click files.
+
+---
+
+## FynnCloud Talk
+
+Chat with teammates, create topic channels, share files from your drive, and hop on voice or video calls — right alongside your files.
+
+<DocScreenshot
+  light={talkLight}
+  dark={talkDark}
+  alt="FynnCloud Talk workspace showing the #general channel, team members, Call and Meet buttons, and a message composer with emoji and Drive file picker."
+  caption="Keep team channels, direct messages, and calls in one place with FynnCloud Talk."
+/>
+
+- **Channels & direct messages:** Start 1-on-1 conversations or group channels, reply in threads, react with emoji, edit messages, and see who's online or typing.
+- **Voice, video & screen sharing:** Click **Call** or **Meet** at the top of any conversation to start an audio or video call and share your screen. If you switch back to **All Files** during a call, the floating call bar at the bottom lets you mute, hang up, or jump right back in.
+- **Share files directly from your drive:** Right-click one or more files in **All Files** and choose **Share in Talk**, or click the folder icon inside the Talk message box to attach files without re-uploading them.
+- **On iPhone, iPad & Mac:** Pair Talk with the native **FynnCloud Talk** app for lock-screen calls and private notifications (see [Desktop & Mobile Apps](/user/mobile-and-desktop/)).
+
+---
+
+## FynnCloud Calendar
+
+Keep personal schedules and shared team calendars organized in one place:
+
+- **Flexible views:** Switch between **Month**, **Week**, **Day**, and **Agenda** views with clear multi-day event banners.
+- **Color-coded & shared calendars:** Create separate calendars for work, personal plans, or team projects, pick custom colors, and share them with individuals or groups.
+- **Repeating events & RSVPs:** Set up daily, weekly, or monthly repeating events, edit or skip a single date without affecting the rest of the series, and track attendee responses.
+- **Calendar invites (`.ics`):** Right-click any `.ics` file in your drive and choose **Open in Calendar** to import events, or export any calendar as an `.ics` file.
+
+---
+
+## draw.io Diagrams
+
+Sketch flowcharts, wireframes, mind maps, and diagrams right inside FynnCloud — everything saves directly to your drive instead of a third-party service.
+
+<DocScreenshot
+  light={drawioLight}
+  dark={drawioDark}
+  alt="Workspace Flow.drawio open in draw.io inside FynnCloud showing a three-box diagram, shapes library, and Save and Exit buttons."
+  caption="Create and edit diagrams in draw.io — click Save to write changes straight back to your drive."
+/>
+
+- **Create a diagram:** draw.io doesn't clutter the left App Switcher rail — instead, open any folder, click **+ New → New Diagram**, and start drawing immediately.
+- **Edit existing diagrams:** Click (or right-click → **Open in draw.io**) any `.drawio`, `.drawio.xml`, `.drawio.svg`, `.drawio.png`, `.xml`, or `.diagram` file.
+- **Automatic history:** Every time you click **Save**, FynnCloud updates the file and keeps previous snapshots in its **Activity** timeline.
+
+---
+
+## Zipper (Compress to ZIP)
+
+Need to bundle several files or folders into a single `.zip` archive without downloading everything first?
+
+1. Select one or more files or folders in **All Files**.
+2. Right-click and choose **Compress to ZIP**.
+3. Pick the destination folder in **Choose where to save**, enter a name for your archive, and click **Save Here**. FynnCloud builds the ZIP directly on the server.
+
+---
+
+## Connecting Your Drive in Finder, Explorer & Linux (WebDAV)
+
+If the **WebDAV** app is installed on your server, you can mount FynnCloud like an external drive directly inside macOS Finder, Windows File Explorer, Linux, or file managers such as Cyberduck and Mountain Duck.
+
+:::tip[On a Mac or iPhone?]
+For the best Apple experience — including offline pinning, Finder Favorites stars, and instant updates — use the native **FynnCloud** app instead of WebDAV. See [Desktop & Mobile Apps](/user/mobile-and-desktop/).
+:::
+
+### Step 1: Create an App-Specific Password
+
+Network drive connections require a dedicated **App-Specific Password** instead of your regular login password:
+
+1. Click your **Avatar** in the top-right corner and choose **Profile Settings**.
+2. Open the **Security** tab and find **App-Specific Passwords**.
+3. Click **+ Generate App Password**, type a label you'll recognize (like `Work Laptop Finder`), and confirm.
+4. Copy the password shown on screen — for your security, it is only shown once. The confirmation box also gives you a ready-to-copy **WebDAV / Finder Setup** card with your exact server address and username.
+
+### Step 2: Connect from Your Computer
+
+#### macOS (Finder)
+
+1. Open **Finder** and press **`⌘K`** (or click **Go → Connect to Server…**).
+2. Paste your WebDAV address (replace `cloud.example.com` with your FynnCloud address):
+   ```text
+   https://cloud.example.com/api/apps/webdav/proxy
+   ```
+3. Click **Connect**, choose **Registered User**, and enter your FynnCloud **username** and the **App-Specific Password** you just created.
+
+#### Windows (File Explorer)
+
+1. Open **File Explorer**, click **This PC**, and choose **Map network drive** from the toolbar.
+2. Pick a drive letter and enter your WebDAV address:
+   ```text
+   https://cloud.example.com/api/apps/webdav/proxy
+   ```
+3. Tick **Connect using different credentials**, click **Finish**, and sign in with your FynnCloud username and App-Specific Password.
+
+:::note[Large files on Windows]
+Windows' built-in network drive feature limits individual file downloads to about 50 MB by default. If you regularly move larger files on Windows, a free client like Cyberduck, RaiDrive, or `rclone` handles large transfers much better.
+:::
+
+#### Linux
+
+- **GNOME Files (Ubuntu / Fedora):** Click **Other Locations** in the sidebar and enter `davs://cloud.example.com/api/apps/webdav/proxy`.
+- **KDE Dolphin:** Enter `webdavs://cloud.example.com/api/apps/webdav/proxy` in the address bar.
+- Sign in with your FynnCloud username and App-Specific Password.
+
+### Troubleshooting Network Drives
+
+- **Password rejected:** Make sure you used a fresh **App-Specific Password** from **Profile Settings → Security** — not your normal account password — and that it hasn't been revoked.
+- **Address not found:** Double-check that your address starts with `https://`, ends with `/api/apps/webdav/proxy`, and that your administrator has enabled the **WebDAV** app.

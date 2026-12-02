@@ -1,0 +1,66 @@
+---
+title: User Manual
+description: Everyday guides for storing, organizing, and sharing files, editing documents, chatting with your team, and using FynnCloud on all your devices.
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+import DocScreenshot from '../../../components/DocScreenshot.astro';
+import workspaceLight from '../../../assets/user/workspace-light.png';
+import workspaceDark from '../../../assets/user/workspace-dark.png';
+
+Welcome to the **FynnCloud User Manual**. Whether you're uploading your first folder, collaborating on a document with teammates, or syncing files to your Mac or iPhone, these guides cover everything you need for day-to-day use.
+
+## A Quick Tour of Your Workspace
+
+When you sign in to FynnCloud in your browser, everything you use regularly sits within one click:
+
+<DocScreenshot
+  light={workspaceLight}
+  dark={workspaceDark}
+  alt="FynnCloud web workspace showing the App Switcher on the far left, Files sidebar, top search bar, Upload and New buttons, and a list of folders and files."
+  caption="Your FynnCloud workspace — switch apps on the far left, browse folders in the sidebar, or search from the top bar."
+/>
+
+- **App Switcher (far left):** Always starts with **All Files**, followed by any apps installed on your FynnCloud server (such as **Talk** or **Calendar**). You can drag and drop app icons up or down to arrange them in your preferred order. If an app has unread messages or alerts, you'll see a badge on its icon and a number in your browser tab.
+- **Files Sidebar:** Jump quickly between **All Files**, **Recent Files**, **Favorites**, **Shared** (**Shared with me** and **Shared with others**), and **Trash**. At the bottom, **Used Space** shows how much of your storage allowance you're currently using.
+- **Top Bar:** Search your entire drive from **`Search files...`** (or press `⌘K` / `Ctrl+K`), change your display language (**English**, **Deutsch**, **Français**, or **Italiano**), switch between **Light** and **Dark** mode, or click your **avatar** to update your status, add a status note, and open **Profile Settings**.
+- **Calls & Alerts While You Work:** If you're on a call in FynnCloud Talk and switch back to your files, a small floating call bar stays at the bottom of the screen so you can mute, hang up, or jump back into the call anytime. Important notifications appear in the top-right corner with quick buttons — and turning on **Do Not Disturb** automatically silences notification sounds.
+
+:::tip[Where to see changes and older versions of a file]
+In the web app, history lives right on each file or folder: right-click any item and choose **Activity** to see recent edits, shares, and older versions you can restore. On macOS and iOS, the native FynnCloud app also includes an **Activity** view showing recent updates across your whole account.
+:::
+
+## Browse the User Manual
+
+<CardGrid>
+  <LinkCard
+    title="Files & Sharing"
+    description="Upload files and folders, preview photos, videos, and music, restore older versions, search instantly, and share internally or via public links."
+    href="/user/files-and-sharing/"
+  />
+  <LinkCard
+    title="Document Editing"
+    description="Create and edit Word documents, spreadsheets, presentations, and notes together right in your browser."
+    href="/user/document-editing/"
+  />
+  <LinkCard
+    title="Apps & Network Drives"
+    description="Use Talk, Calendar, draw.io diagrams, and ZIP compression — or connect your drive directly in Finder, Windows Explorer, or Linux."
+    href="/user/apps-and-webdav/"
+  />
+  <LinkCard
+    title="Desktop & Mobile Apps"
+    description="Access FynnCloud natively in macOS Finder and the iOS Files app, and take calls or chat with FynnCloud Talk on the go."
+    href="/user/mobile-and-desktop/"
+  />
+  <LinkCard
+    title="Account, Security & AI Assistant"
+    description="Set your availability, sign in with Passkeys, turn on 2FA, manage devices, and use the built-in Ask AI helper."
+    href="/user/account-and-security/"
+  />
+</CardGrid>
+
+## Looking for Setup or Developer Guides?
+
+- Hosting or managing a FynnCloud server? Visit the [Admin Manual](/admin/).
+- Building a FynnCloud app or integration? Visit the [Developer Manual](/developer/).

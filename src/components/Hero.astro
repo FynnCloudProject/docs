@@ -1,0 +1,35 @@
+---
+const { data } = Astro.locals.starlightRoute.entry;
+const { title = data.title, tagline } = data.hero || {};
+---
+
+<section class="fc-hero">
+  <h1 id="_top" data-page-title>{title}</h1>
+  {tagline && <p class="fc-hero-tagline">{tagline}</p>}
+</section>
+
+<style>
+  .fc-hero {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding-block: 0.25rem 0.25rem;
+  }
+
+  .fc-hero h1 {
+    margin: 0;
+    font-size: clamp(1.875rem, 2.6vw, 2.25rem);
+    font-weight: 300;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+    color: var(--sl-color-white);
+  }
+
+  .fc-hero-tagline {
+    margin: 0.35rem 0 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--sl-color-gray-2);
+    max-width: 42rem;
+  }
+</style>

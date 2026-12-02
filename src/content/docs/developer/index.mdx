@@ -1,0 +1,73 @@
+---
+title: Developer Manual
+description: Build sandboxed containerized FynnCloud apps with @fynncloud/app-bridge, integrate with Push/LiveKit/Cross-App Proxy, and work with the FynnCloud Backend REST API.
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+Welcome to the **FynnCloud Developer Manual**. FynnCloud's App Platform runs every third-party app inside an isolated, least-privilege OCI container behind FynnCloud's authenticating gateway—giving developers full freedom of language and stack (Node.js, Go, Rust, Python, Swift, static SPA) while enforcing strict tenant isolation, scoped JWTs, HMAC-signed identity proofs, and sandboxed opaque-origin iframes.
+
+## Building FynnCloud Apps
+
+<CardGrid>
+  <LinkCard
+    title="Architecture & Getting Started"
+    description="Gateway request flow, local development with ./dev.sh, and the exact REST API allowlist for app tokens."
+    href="/developer/apps/getting-started/"
+  />
+  <LinkCard
+    title="Manifest Reference (v1)"
+    description="Complete app-manifest-v1.json schema: all 12 scopes, UI sidebar/background modes, file hooks, compatibility.apps, deploy clamps, OAuth, and Push."
+    href="/developer/apps/manifest/"
+  />
+  <LinkCard
+    title="Runtime, Storage & Gateway Security"
+    description="Container hardening, isolated Postgres/volumes, HMAC-SHA256 gateway identity signatures, cross-app proxy, and CSP merging."
+    href="/developer/apps/runtime-and-security/"
+  />
+  <LinkCard
+    title="Permissions, OAuth & Token Flows"
+    description="All 12 capability scopes, AppAccessToken JWT claims, native OAuth2 PKCE companion apps, background file actions, and 409 upgrade gates."
+    href="/developer/apps/permissions-and-auth/"
+  />
+  <LinkCard
+    title="Frontend App Bridge SDK"
+    description="Exhaustive @fynncloud/app-bridge reference: BridgeContext, all 14 events, all 24 RPC/SDK methods, localStorage limits, and the media:capture relay."
+    href="/developer/apps/app-bridge/"
+  />
+  <LinkCard
+    title="Webhooks, Notifications, Presence & Realtime"
+    description="Signed webhooks, persistent host notifications, badges, 3-signal Presence Engine, and host-multiplexed SSE (/api/events & realtime/publish)."
+    href="/developer/apps/webhooks-and-notifications/"
+  />
+  <LinkCard
+    title="Zero-Knowledge HPKE Push & LiveKit RTC"
+    description="Register mobile push devices with X25519/AES-256-GCM HPKE encryption and mint app-isolated LiveKit SFU room tokens via /api/rtc/*."
+    href="/developer/apps/push-and-rtc/"
+  />
+  <LinkCard
+    title="Publishing & Catalog CI"
+    description="Catalog validation rules (SDK compatibility, monochrome SVG, hero >= 1280x720, multi-arch OCI digests) and admin lifecycle endpoints."
+    href="/developer/apps/publishing/"
+  />
+</CardGrid>
+
+## FynnCloud Server & Core APIs
+
+<CardGrid>
+  <LinkCard
+    title="Backend REST API Reference"
+    description="Every HTTP endpoint, auth mechanism, rate-limit category, Push/RTC/AIO System routes, and BackupFreezeMiddleware behavior."
+    href="/developer/backend/rest-api/"
+  />
+  <LinkCard
+    title="Multipart Chunked Uploads"
+    description="The 3-step upload protocol, Redis Lua byte guards, zero-byte completion, live revocation checks, and versioning quota rules."
+    href="/developer/backend/multipart-uploads/"
+  />
+  <LinkCard
+    title="SettingsService Architecture"
+    description="Typed SettingKey / RangedSettingKey, SecretBox AES-256-GCM encryption, <KEY>_FILE loading, and Redis Pub/Sub invalidation."
+    href="/developer/backend/settings-service/"
+  />
+</CardGrid>

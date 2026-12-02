@@ -1,0 +1,55 @@
+---
+title: Document Editing
+description: Create, read, and edit Word documents, spreadsheets, presentations, and text files directly inside your browser.
+---
+
+import DocScreenshot from '../../../components/DocScreenshot.astro';
+import editorLight from '../../../assets/user/document-editor-light.png';
+import editorDark from '../../../assets/user/document-editor-dark.png';
+
+When document editing is turned on for your FynnCloud server, you can create and co-edit office documents directly in your browser — without installing Word, Excel, or PowerPoint on your computer.
+
+<DocScreenshot
+  light={editorLight}
+  dark={editorDark}
+  alt="Q4 Product Roadmap.docx open inside FynnCloud's built-in document editor with full formatting toolbar."
+  caption="Open any supported document, spreadsheet, or presentation to edit it right inside FynnCloud."
+/>
+
+## Supported File Types
+
+You can open and edit all of these formats directly in FynnCloud:
+
+| Type | Formats |
+| :--- | :--- |
+| **Documents & Notes** | `.docx`, `.doc`, `.odt`, `.txt`, `.md` |
+| **Spreadsheets** | `.xlsx`, `.xls`, `.ods` |
+| **Presentations** | `.pptx`, `.ppt`, `.odp` |
+
+## Creating a New Document
+
+1. Open the folder where you want the file to live.
+2. Click **+ New** in the top-right toolbar.
+3. Choose **New document** (`.docx`), **New spreadsheet** (`.xlsx`), **New presentation** (`.pptx`), or **New text document** (`.txt`).
+4. Give your file a name — it opens straight in the editor, ready to write.
+
+## Editing Together with Others
+
+Multiple people can open the same file at the same time and see each other's cursors and edits live:
+
+- **Your own files, or files shared with you as Editor or Manager:** Open with full editing controls.
+- **Files shared with you as Viewer:** Open in **read-only** mode so you can read, scroll, and inspect pages or sheets safely without changing anything.
+- **Collaborative public links:** Anyone with a **Collaborative** share link can join and edit in their browser — if they aren't signed in, FynnCloud simply asks **"What should others call you?"** so everyone can see who is making each change.
+- **View Only public links:** For anonymous **View Only** public links, office files can be downloaded rather than opened in the browser editor.
+
+## Automatic Saving & Version History
+
+You don't need to worry about hitting Save manually:
+
+- Changes are saved automatically as you work and finalized a few seconds after everyone closes the document.
+- Every saved revision is recorded in the file's **Activity** menu (right-click the file → **Activity**), so you can always look back at or restore an earlier draft.
+- When you're finished, click the **×** button in the top-right corner of the editor or press **`Esc`** to return to your folder.
+
+:::note[Clicking a `.docx` downloads it instead of opening an editor?]
+In-browser document editing is an optional feature on self-hosted FynnCloud servers. Ask your FynnCloud administrator to enable it (admins can follow the [Document Server setup guide](/admin/configuration/document-server/)).
+:::

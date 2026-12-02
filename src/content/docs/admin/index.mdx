@@ -1,0 +1,101 @@
+---
+title: Administration Manual
+description: Deploy, configure, secure, back up, and operate self-hosted FynnCloud instances using AIO, Docker Compose, or Kubernetes.
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+Welcome to the **FynnCloud Administration Manual**. This manual covers everything required to deploy, configure, harden, monitor, and maintain a production FynnCloud instance.
+
+## Choose Your Deployment Method
+
+| Method | Best For | HTTPS & Reverse Proxy | Signed Atomic Updates & Backups | App Store Containers | LiveKit SFU |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **[FynnCloud AIO](/admin/installation/aio/)** *(Recommended)* | Single-host VPS / bare-metal Linux servers | Automatic Caddy HTTPS (or `--behind-proxy`) | Built-in (P-256 signed feeds + encrypted `restic` + weekly 5% restore drill) | Built-in per-app isolated networks | Built-in (`--enable-livekit` or Admin UI toggle) |
+| **[Docker Compose](/admin/installation/docker-compose/)** | Custom Docker hosts, existing Nginx/Caddy stacks | External reverse proxy (Nginx, Caddy, Traefik) | Manual `docker compose pull` & `pg_dump` | Optional (requires Docker socket proxy) | Optional manual container |
+| **[Kubernetes (Helm)](/admin/installation/kubernetes/)** | Multi-node clusters, CloudNativePG, Gateway API | Gateway API (`HTTPRoute`) or Ingress | Helm / ArgoCD GitOps | External or custom | Built-in `hostNetwork` LiveKit deployment |
+
+## Installation & Networking
+
+<CardGrid>
+  <LinkCard
+    title="FynnCloud AIO (Recommended)"
+    description="Single-command setup with automatic Caddy TLS, optional EuroOffice & LiveKit, HMAC Unix-socket control plane, and Compose migration."
+    href="/admin/installation/aio/"
+  />
+  <LinkCard
+    title="Docker Compose"
+    description="Hardened multi-container production and development stacks with pgvector, Redis AOF, and optional EuroOffice profile."
+    href="/admin/installation/docker-compose/"
+  />
+  <LinkCard
+    title="Kubernetes (Helm)"
+    description="Deploy chart v0.5.1 with CloudNativePG, Redis, S3, Gateway API, HPA, PDB, and hostNetwork LiveKit SFU."
+    href="/admin/installation/kubernetes/"
+  />
+  <LinkCard
+    title="Reverse Proxy Setup"
+    description="Production Caddy, Nginx, and Traefik configs—including subpath vs custom-domain routing for EuroOffice and LiveKit."
+    href="/admin/installation/reverse-proxy/"
+  />
+</CardGrid>
+
+## Configuration
+
+<CardGrid>
+  <LinkCard
+    title="Environment & Settings Reference"
+    description="Complete reference for every boot-time env var, <KEY>_FILE secret files, and all 73 dynamic AppSettings."
+    href="/admin/configuration/environment/"
+  />
+  <LinkCard
+    title="Storage & S3"
+    description="Local disk layout, S3-compatible object storage (AWS, R2, MinIO, Hetzner), versioning limits, and quota tiers."
+    href="/admin/configuration/storage-and-s3/"
+  />
+  <LinkCard
+    title="Redis Architecture"
+    description="Caching, Pub/Sub invalidation, atomic quota holds, presence keys, persistence modes, and failure semantics."
+    href="/admin/configuration/redis/"
+  />
+  <LinkCard
+    title="Single Sign-On (OIDC, LDAP & Headers)"
+    description="Connect Keycloak, Authentik, Microsoft Entra ID, Active Directory/OpenLDAP, or reverse-proxy headers with safe group reconciliation."
+    href="/admin/configuration/sso/"
+  />
+  <LinkCard
+    title="Document Server (EuroOffice & WOPI)"
+    description="Wire native EuroOffice DocsAPI or WOPI hosts with JWT verification and internal callback URLs."
+    href="/admin/configuration/document-server/"
+  />
+  <LinkCard
+    title="LiveKit WebRTC SFU & TURN"
+    description="Configure scalable group audio/video calls, screen sharing, embedded TURN, and required UDP/TCP firewall ports."
+    href="/admin/configuration/livekit-rtc/"
+  />
+  <LinkCard
+    title="Push Notifications & PushRelay"
+    description="How zero-knowledge HPKE push works, server push overrides, UnifiedPush, and self-hosting FynnCloud PushRelay."
+    href="/admin/configuration/push-relay/"
+  />
+  <LinkCard
+    title="AI Assistant, Embeddings & Mail"
+    description="Configure OpenAI-compatible LLMs, pgvector semantic search embeddings, and transactional SMTP."
+    href="/admin/configuration/ai-and-mail/"
+  />
+</CardGrid>
+
+## Operations & Lifecycle
+
+<CardGrid>
+  <LinkCard
+    title="Upgrades, Backups & Recovery"
+    description="Consistent restic backups with write-freeze lock, Recovery Kit export, atomic P-256 signed updates, and disaster recovery."
+    href="/admin/operations/upgrades-and-backups/"
+  />
+  <LinkCard
+    title="Maintenance, Jobs & Monitoring"
+    description="Scheduled background jobs, queued AsyncJobs, CLI commands, live Admin Health Alerts, and subscription/grace-period behavior."
+    href="/admin/operations/maintenance/"
+  />
+</CardGrid>

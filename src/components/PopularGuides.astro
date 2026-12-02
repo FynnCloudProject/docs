@@ -1,0 +1,305 @@
+---
+const guides = [
+  {
+    category: 'Admin · Deployment',
+    title: 'Deploy with Reverse Proxy (Caddy, Nginx & Traefik)',
+    description: 'Route FynnCloud, EuroOffice, and LiveKit signaling cleanly behind an existing HTTPS reverse proxy.',
+    href: '/admin/installation/reverse-proxy/',
+  },
+  {
+    category: 'Admin · Identity',
+    title: 'Configure Keycloak (OIDC) or LDAP SSO',
+    description: 'Connect your identity provider with automatic per-provider group reconciliation and desktop PKCE.',
+    href: '/admin/configuration/sso/',
+  },
+  {
+    category: 'Admin · Storage',
+    title: 'Configure S3 Object Storage & Redis',
+    description: 'Connect AWS S3, R2, or MinIO and understand Redis quota holds and Pub/Sub invalidation.',
+    href: '/admin/configuration/storage-and-s3/',
+  },
+  {
+    category: 'Developer · Apps',
+    title: 'Manifest Schema & File Hooks',
+    description: 'Declare launcher items, modal file editors, background actions, databases, and permissions.',
+    href: '/developer/apps/manifest/',
+  },
+  {
+    category: 'Developer · API',
+    title: 'Backend REST API & Multipart Uploads',
+    description: 'Explore every HTTP endpoint, auth mode, rate limit, and the 3-step chunked upload protocol.',
+    href: '/developer/backend/rest-api/',
+  },
+  {
+    category: 'User · Security',
+    title: 'Passkeys, 2FA & App Passwords',
+    description: 'Sign in with Face ID or Touch ID, add two-factor recovery codes, and create passwords for network drives.',
+    href: '/user/account-and-security/',
+  },
+];
+
+const ecosystem = [
+  {
+    name: 'fynncloud.ch',
+    label: 'Product website & downloads',
+    href: 'https://fynncloud.ch',
+  },
+  {
+    name: 'apps.fynncloud.ch',
+    label: 'Official & community App Store',
+    href: 'https://apps.fynncloud.ch',
+  },
+  {
+    name: 'releases.fynncloud.ch',
+    label: 'P-256 signed AIO release feeds',
+    href: '/admin/operations/upgrades-and-backups/',
+  },
+  {
+    name: 'GitHub',
+    label: 'Server, AIO, Apps & Docs repos',
+    href: 'https://github.com/FynnCloudProject',
+  },
+];
+---
+
+<section class="fc-section not-content" aria-labelledby="popular-guides-heading">
+  <div class="fc-section-head">
+    <h2 id="popular-guides-heading">Popular Guides</h2>
+    <p>Jump straight to the most common setup, security, and app development topics.</p>
+  </div>
+
+  <div class="fc-guides-grid">
+    {guides.map((guide) => (
+      <a href={guide.href} class="fc-guide-link">
+        <article class="fc-guide-card">
+          <div class="fc-guide-top">
+            <span class="fc-guide-cat">{guide.category}</span>
+            <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <path fill-rule="evenodd" d="M8.22 5.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.75.75 0 0 1-1.06-1.06L11.94 10 8.22 6.28a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd" />
+            </svg>
+          </div>
+          <h3>{guide.title}</h3>
+          <p>{guide.description}</p>
+        </article>
+      </a>
+    ))}
+  </div>
+</section>
+
+<section class="fc-section fc-eco-section not-content" aria-labelledby="ecosystem-heading">
+  <div class="fc-section-head">
+    <h2 id="ecosystem-heading">FynnCloud Ecosystem</h2>
+  </div>
+
+  <div class="fc-eco-grid">
+    {ecosystem.map((item) => {
+      const external = item.href.startsWith('http');
+      return (
+        <a
+          href={item.href}
+          class="fc-eco-item"
+          target={external ? '_blank' : undefined}
+          rel={external ? 'noopener noreferrer' : undefined}
+        >
+          <div>
+            <strong>{item.name}</strong>
+            <span>{item.label}</span>
+          </div>
+          <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path fill-rule="evenodd" d="M8.22 5.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.75.75 0 0 1-1.06-1.06L11.94 10 8.22 6.28a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd" />
+          </svg>
+        </a>
+      );
+    })}
+  </div>
+</section>
+
+<style>
+  .fc-section {
+    margin-top: 2rem;
+  }
+
+  .fc-eco-section {
+    margin-bottom: 1.5rem;
+  }
+
+  .fc-section-head {
+    margin-bottom: 0.875rem;
+  }
+
+  .fc-section-head h2 {
+    margin: 0;
+    font-size: 1.125rem;
+    font-weight: 500;
+    letter-spacing: -0.015em;
+    color: var(--sl-color-white);
+  }
+
+  .fc-section-head p {
+    margin: 0.25rem 0 0;
+    font-size: 0.8125rem;
+    color: var(--fc-muted-meta);
+  }
+
+  .fc-guides-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+
+  @media (min-width: 44rem) {
+    .fc-guides-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .fc-guides-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  .fc-guide-link {
+    text-decoration: none;
+    display: flex;
+  }
+
+  .fc-guide-card {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    padding: 1.125rem 1.25rem;
+    border-radius: 1rem;
+    background: var(--fc-card-bg);
+    border: 1px solid var(--fc-card-border);
+    box-shadow: var(--fc-card-shadow);
+    transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+  }
+
+  .fc-guide-link:hover .fc-guide-card {
+    border-color: var(--fc-card-border-hover);
+    box-shadow: var(--fc-card-shadow-hover);
+    transform: translateY(-2px);
+  }
+
+  .fc-guide-link:focus-visible {
+    outline: none;
+  }
+
+  .fc-guide-link:focus-visible .fc-guide-card {
+    outline: 2px solid var(--sl-color-accent);
+    outline-offset: 2px;
+  }
+
+  .fc-guide-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .fc-guide-cat {
+    font-size: 0.7rem;
+    font-weight: 500;
+    color: var(--sl-color-text-accent);
+  }
+
+  .fc-guide-top svg {
+    width: 1rem;
+    height: 1rem;
+    color: var(--sl-color-gray-4);
+    transition: color 140ms ease, transform 140ms ease;
+  }
+
+  .fc-guide-link:hover .fc-guide-top svg {
+    color: var(--sl-color-text-accent);
+    transform: translateX(2px);
+  }
+
+  .fc-guide-card h3 {
+    margin: 0.1rem 0 0;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    letter-spacing: -0.015em;
+    color: var(--sl-color-white);
+    transition: color 140ms ease;
+  }
+
+  .fc-guide-link:hover .fc-guide-card h3 {
+    color: var(--sl-color-text-accent);
+  }
+
+  .fc-guide-card p {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.55;
+    color: var(--fc-body-copy);
+  }
+
+  .fc-eco-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: 0.75rem;
+  }
+
+  .fc-eco-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.875rem 1rem;
+    border-radius: 0.875rem;
+    background: var(--fc-card-bg);
+    border: 1px solid var(--fc-card-border);
+    box-shadow: var(--fc-card-shadow);
+    text-decoration: none;
+    transition: border-color 150ms ease, transform 150ms ease;
+  }
+
+  .fc-eco-item:hover {
+    border-color: var(--fc-card-border-hover);
+    transform: translateY(-1px);
+  }
+
+  .fc-eco-item strong {
+    display: block;
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: var(--sl-color-white);
+  }
+
+  .fc-eco-item:hover strong {
+    color: var(--sl-color-text-accent);
+  }
+
+  .fc-eco-item span {
+    display: block;
+    margin-top: 0.15rem;
+    font-size: 0.75rem;
+    color: var(--fc-muted-meta);
+  }
+
+  .fc-eco-item svg {
+    width: 0.95rem;
+    height: 0.95rem;
+    flex-shrink: 0;
+    color: var(--sl-color-gray-4);
+    transition: color 140ms ease, transform 140ms ease;
+  }
+
+  .fc-eco-item:hover svg {
+    color: var(--sl-color-text-accent);
+    transform: translateX(2px);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .fc-guide-card,
+    .fc-guide-top svg,
+    .fc-eco-item,
+    .fc-eco-item svg {
+      transition: none;
+      transform: none;
+    }
+  }
+</style>

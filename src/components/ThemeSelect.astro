@@ -1,0 +1,153 @@
+---
+---
+
+<fc-theme-toggle>
+  <button type="button" class="fc-theme-btn" aria-label="Toggle color theme" title="Toggle color theme">
+    <svg class="fc-icon-sun" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+      <path d="M10 2a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0v-1.5A.75.75 0 0 1 10 2ZM10 15a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0v-1.5A.75.75 0 0 1 10 15ZM10 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM15.657 5.404a.75.75 0 1 0-1.06-1.06l-1.061 1.06a.75.75 0 0 0 1.06 1.06l1.06-1.06ZM6.464 14.596a.75.75 0 1 0-1.06-1.06l-1.06 1.06a.75.75 0 0 0 1.06 1.06l1.06-1.06ZM18 10a.75.75 0 0 1-.75.75h-1.5a.75.75 0 0 1 0-1.5h1.5A.75.75 0 0 1 18 10ZM5 10a.75.75 0 0 1-.75.75h-1.5a.75.75 0 0 1 0-1.5h1.5A.75.75 0 0 1 5 10ZM14.596 15.657a.75.75 0 0 0 1.06-1.06l-1.06-1.061a.75.75 0 1 0-1.06 1.06l1.06 1.06ZM5.404 6.464a.75.75 0 0 0 1.06-1.06l-1.06-1.06a.75.75 0 1 0-1.061 1.06l1.06 1.06Z" />
+    </svg>
+    <svg class="fc-icon-moon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+      <path fill-rule="evenodd" d="M7.455 2.004a.75.75 0 0 1 .26.77 7 7 0 0 0 9.958 7.967.75.75 0 0 1 1.067.853A8.5 8.5 0 1 1 6.647 1.921a.75.75 0 0 1 .808.083Z" clip-rule="evenodd" />
+    </svg>
+    <span class="sr-only fc-label-to-dark">Switch to dark mode</span>
+    <span class="sr-only fc-label-to-light">Switch to light mode</span>
+  </button>
+</fc-theme-toggle>
+
+<script>
+  const STORAGE_KEY = 'starlight-theme';
+
+  const getSystemTheme = (): 'light' | 'dark' =>
+    window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+
+  const readStored = (): 'light' | 'dark' | '' => {
+    try {
+      const val = localStorage.getItem(STORAGE_KEY);
+      return val === 'light' || val === 'dark' ? val : '';
+    } catch {
+      return '';
+    }
+  };
+
+  const writeStored = (val: 'light' | 'dark' | '') => {
+    try {
+      if (val) {
+        localStorage.setItem(STORAGE_KEY, val);
+      } else {
+        localStorage.removeItem(STORAGE_KEY);
+      }
+    } catch {
+      // Ignore storage errors in restricted browsing contexts.
+    }
+  };
+
+  const applyTheme = (stored: 'light' | 'dark' | '') => {
+    const resolved = stored || getSystemTheme();
+    document.documentElement.dataset.theme = resolved;
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
+    if (meta) {
+      meta.content = stored || 'light dark';
+    }
+  };
+
+  // Sync on system theme change only when following system default (no stored override).
+  window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
+    if (!readStored()) applyTheme('');
+  });
+
+  // Keep open tabs synchronized.
+  window.addEventListener('storage', (e) => {
+    if (e.key === STORAGE_KEY) applyTheme(readStored());
+  });
+
+  class FcThemeToggle extends HTMLElement {
+    connectedCallback() {
+      const btn = this.querySelector('button');
+      if (!btn) return;
+      applyTheme(readStored());
+
+      btn.addEventListener('click', () => {
+        const currentRendered = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+        const target: 'light' | 'dark' = currentRendered === 'dark' ? 'light' : 'dark';
+        const nextStored = target === getSystemTheme() ? '' : target;
+        writeStored(nextStored);
+        applyTheme(nextStored);
+      });
+    }
+  }
+
+  if (!customElements.get('fc-theme-toggle')) {
+    customElements.define('fc-theme-toggle', FcThemeToggle);
+  }
+</script>
+
+<style>
+  fc-theme-toggle {
+    display: inline-flex;
+  }
+
+  .fc-theme-btn {
+    position: relative;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    border: 0;
+    border-radius: 0.75rem;
+    background: transparent;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: var(--fc-icon-color);
+    transition: background-color 150ms ease, color 150ms ease, transform 120ms ease;
+  }
+
+  .fc-theme-btn:hover {
+    background-color: var(--fc-icon-hover-bg);
+    color: var(--fc-icon-color-hover);
+  }
+
+  .fc-theme-btn:active {
+    transform: scale(0.95);
+  }
+
+  .fc-theme-btn:focus-visible {
+    outline: 2px solid color-mix(in oklab, var(--sl-color-accent) 45%, transparent);
+    outline-offset: 1px;
+  }
+
+  .fc-theme-btn svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  .fc-icon-sun {
+    color: #f59e0b;
+  }
+
+  .fc-icon-moon {
+    color: #818cf8;
+    display: none;
+  }
+
+  .fc-label-to-light {
+    display: none;
+  }
+
+  :global([data-theme='dark']) .fc-icon-sun,
+  :global([data-theme='dark']) .fc-label-to-dark {
+    display: none;
+  }
+
+  :global([data-theme='dark']) .fc-icon-moon,
+  :global([data-theme='dark']) .fc-label-to-light {
+    display: block;
+  }
+
+  @media (forced-colors: active) {
+    .fc-icon-sun,
+    .fc-icon-moon {
+      color: ButtonText;
+    }
+  }
+</style>

@@ -1,0 +1,104 @@
+---
+title: Account, Security & AI Assistant
+description: Set your availability status, manage Passkeys, 2FA, App-Specific Passwords, and Active Sessions, and get help from the Ask AI assistant.
+---
+
+import DocScreenshot from '../../../components/DocScreenshot.astro';
+import statusLight from '../../../assets/user/status-menu-light.png';
+import statusDark from '../../../assets/user/status-menu-dark.png';
+import securityLight from '../../../assets/user/settings-security-light.png';
+import securityDark from '../../../assets/user/settings-security-dark.png';
+
+Everything related to your profile, availability, and login security starts from your **Avatar** in the top-right corner of the screen.
+
+## Availability & Status Notes
+
+Click your **Avatar** in the top-right corner to let teammates know whether you're free to chat:
+
+<DocScreenshot
+  light={statusLight}
+  dark={statusDark}
+  alt="User avatar dropdown showing Clara Meier's status options: Available, Busy, Do Not Disturb, Away, Appear offline, a custom status note, and Profile Settings."
+  caption="Set your availability, silence alerts with Do Not Disturb, or leave a short note for teammates."
+/>
+
+- **Availability modes:** Choose **Available**, **Busy**, **Do Not Disturb**, **Away**, or **Appear offline**.
+- **Quiet time:** Turning on **Do Not Disturb** automatically mutes notification sounds in your browser and keeps incoming mobile notifications silent.
+- **Automatic call status:** When you join a call in FynnCloud Talk, your status automatically shows **In a call** or **Presenting** until you hang up, then returns to your normal setting.
+- **Status note:** Type a short note (up to 100 characters — for example, *"Out for lunch"* or *"Reviewing Q4 roadmap"*) so colleagues know what you're up to.
+
+---
+
+## Profile & Storage (Account Tab)
+
+Click your **Avatar → Profile Settings** to open your settings page. Under **Account**, you can:
+
+- Update your **Display Name** and upload or remove your **Profile Photo**. *(If your organization uses company single sign-on, your display name may stay synced automatically from your company directory.)*
+- Check your **Storage Plan**, including how much space is **Used**, **Available**, and your overall **Limit**.
+
+---
+
+## Keeping Your Account Secure (Security Tab)
+
+Open **Profile Settings → Security** to manage how you sign in and see every device currently connected to your account.
+
+<DocScreenshot
+  light={securityLight}
+  dark={securityDark}
+  alt="FynnCloud Security settings showing cards for Password, Two-Factor Authentication, Passkeys, Active Sessions, and App-Specific Passwords."
+  caption="Manage your password, 2FA, Passkeys, active devices, and App-Specific Passwords from the Security tab."
+/>
+
+### Password
+
+Change your password anytime (for accounts that sign in directly rather than through company single sign-on). Passwords need to be at least **8 characters** long and include an **uppercase letter**, a **lowercase letter**, a **number**, and a **symbol**.
+
+### Passkeys (Passwordless Sign-In)
+
+Sign in quickly with **Touch ID**, **Face ID**, **Windows Hello**, a password manager (like Apple Passwords or 1Password), or a security key (like a YubiKey):
+
+1. Click **+ Add Passkey** and give it a clear name (such as `MacBook Touch ID` or `iPhone`).
+2. Follow your device's fingerprint, face, or PIN prompt.
+3. Next time you log in, pick your Passkey right from the sign-in box or click **Sign in with Passkey** — no password needed.
+
+### Two-Factor Authentication (2FA)
+
+Add an extra 6-digit code from an authenticator app (Apple Passwords, 1Password, Bitwarden, Authy, Aegis, or Google Authenticator):
+
+1. Turn on the **Enable 2FA** switch.
+2. Scan the QR code with your authenticator app (or copy the manual setup key if you can't scan).
+3. Enter the 6-digit code shown in your app to confirm.
+4. **Save your 10 one-time recovery codes** somewhere safe (like a password manager or printed copy) in case you ever lose your phone.
+
+:::caution[Keep your recovery codes safe]
+Turning off 2FA later requires either a live 6-digit code from your authenticator app or one of your saved recovery codes — your password alone won't disable it. If you ever need a fresh set of recovery codes, turn 2FA off with a valid code and turn it back on. Lost both your phone and your recovery codes? Contact your FynnCloud administrator to reset 2FA on your account.
+:::
+
+### App-Specific Passwords
+
+Some external apps (like connecting a network drive in Finder or Windows Explorer) can't use Passkeys or 2FA screens. Instead, create a dedicated password just for that device:
+
+1. Click **+ Generate App Password**.
+2. Enter a **Device or App Name** (like `Home Mac Finder`) and confirm.
+3. Copy the password right away — it's only shown once. You can create up to **50** app passwords and remove any individual device later without changing your main login.
+
+### Active Sessions
+
+See every browser and device currently signed in to your account, along with when it was last active:
+
+- Your current browser is marked with a green **This Session** badge.
+- Click **Revoke** beside any device you no longer recognize or use, or click **Revoke All Other Sessions** to sign out everywhere else at once.
+
+---
+
+## Getting Help from the AI Assistant (`Ask AI`)
+
+If your administrator has enabled the AI Assistant, you'll see an **`Ask AI`** button in the bottom-right corner while browsing your files:
+
+- **Ask questions in plain language:** Summarize long documents, find files by topic, or ask for help organizing a folder.
+- **Point to specific files:** Type **`@`** followed by a file name to pick a file from the suggestions, or click the **paperclip** icon to attach files to your question.
+- **Follow-up actions:** Use the suggested starter prompts when starting a chat, click follow-up suggestions underneath answers, or click the **Referenced Files** chips to open source documents right away. You can also **Stop**, **Copy**, **Regenerate**, **Clear**, or **Maximize** the chat panel at any time.
+
+:::note[Only sees what you can see]
+`Ask AI` works strictly within your own permissions — it can only look at files you already have access to. Check with your FynnCloud administrator if you'd like to know which AI model your server uses.
+:::

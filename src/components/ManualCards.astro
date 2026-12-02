@@ -1,0 +1,386 @@
+---
+interface QuickLink {
+  label: string;
+  href: string;
+}
+
+interface ManualCard {
+  id: 'user' | 'admin' | 'developer';
+  title: string;
+  audience: string;
+  count: string;
+  description: string;
+  href: string;
+  links: QuickLink[];
+}
+
+const manuals: ManualCard[] = [
+  {
+    id: 'user',
+    title: 'User Manual',
+    audience: 'Everyday use',
+    count: '6 guides',
+    description:
+      'Store, search, version, and share files, edit documents in your browser, chat in Talk, and use FynnCloud on macOS & iOS.',
+    href: '/user/',
+    links: [
+      { label: 'Files & Sharing', href: '/user/files-and-sharing/' },
+      { label: 'Apps & Network Drives', href: '/user/apps-and-webdav/' },
+      { label: 'Desktop & Mobile Apps', href: '/user/mobile-and-desktop/' },
+      { label: 'Passkeys, 2FA & App Passwords', href: '/user/account-and-security/' },
+    ],
+  },
+  {
+    id: 'admin',
+    title: 'Admin Manual',
+    audience: 'Self-hosting & ops',
+    count: '15 guides',
+    description:
+      'Deploy with FynnCloud AIO, hardened Docker Compose, or Helm, configure SSO, S3, Redis, LiveKit, PushRelay, and encrypted backups.',
+    href: '/admin/',
+    links: [
+      { label: 'FynnCloud AIO Installer', href: '/admin/installation/aio/' },
+      { label: 'Reverse Proxy Setup', href: '/admin/installation/reverse-proxy/' },
+      { label: 'Single Sign-On (OIDC & LDAP)', href: '/admin/configuration/sso/' },
+      { label: 'Environment & Settings Reference', href: '/admin/configuration/environment/' },
+    ],
+  },
+  {
+    id: 'developer',
+    title: 'Developer Manual',
+    audience: 'Apps & REST API',
+    count: '12 guides',
+    description:
+      'Build sandboxed containerized apps with @fynncloud/app-bridge, HPKE Push & LiveKit RTC, manifest hooks, and the REST API.',
+    href: '/developer/',
+    links: [
+      { label: 'App Architecture & Quick Start', href: '/developer/apps/getting-started/' },
+      { label: 'Manifest Reference (v1)', href: '/developer/apps/manifest/' },
+      { label: 'Frontend App Bridge SDK', href: '/developer/apps/app-bridge/' },
+      { label: 'Backend REST API', href: '/developer/backend/rest-api/' },
+    ],
+  },
+];
+---
+
+<section class="fc-manuals-grid not-content" aria-label="FynnCloud Manuals">
+  {manuals.map((manual) => (
+    <article class="fc-manual-card">
+      <div class="fc-card-watermark" aria-hidden="true">
+        {manual.id === 'user' && (
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25" />
+          </svg>
+        )}
+        {manual.id === 'admin' && (
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5.25 14.25h13.5m-13.5 0a3 3 0 0 1-3-3m3 3a3 3 0 1 0 0 6h13.5a3 3 0 1 0 0-6m-16.5-3a3 3 0 0 1 3-3h13.5a3 3 0 0 1 3 3m-19.5 0a4.5 4.5 0 0 1 .9-2.7L5.737 5.1a3.375 3.375 0 0 1 2.7-1.35h7.126c1.062 0 2.062.5 2.7 1.35l2.587 3.45a4.5 4.5 0 0 1 .9 2.7" />
+          </svg>
+        )}
+        {manual.id === 'developer' && (
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17.25 6.75 22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3-4.5 16.5" />
+          </svg>
+        )}
+      </div>
+
+      <div class="fc-manual-top">
+        <div class="fc-manual-identity">
+          <span class="fc-manual-icon" aria-hidden="true">
+            {manual.id === 'user' && (
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25" />
+              </svg>
+            )}
+            {manual.id === 'admin' && (
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5.25 14.25h13.5m-13.5 0a3 3 0 0 1-3-3m3 3a3 3 0 1 0 0 6h13.5a3 3 0 1 0 0-6m-16.5-3a3 3 0 0 1 3-3h13.5a3 3 0 0 1 3 3m-19.5 0a4.5 4.5 0 0 1 .9-2.7L5.737 5.1a3.375 3.375 0 0 1 2.7-1.35h7.126c1.062 0 2.062.5 2.7 1.35l2.587 3.45a4.5 4.5 0 0 1 .9 2.7m0 0a3 3 0 0 1-3 3m0 3h.008v.008h-.008v-.008Zm0-6h.008v.008h-.008v-.008Zm-3 6h.008v.008h-.008v-.008Zm0-6h.008v.008h-.008v-.008Z" />
+              </svg>
+            )}
+            {manual.id === 'developer' && (
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M17.25 6.75 22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3-4.5 16.5" />
+              </svg>
+            )}
+          </span>
+          <div class="fc-manual-heading">
+            <h2 class="fc-manual-title">
+              <a href={manual.href} class="card-link">{manual.title}</a>
+            </h2>
+            <p class="fc-manual-audience">
+              <span>{manual.audience}</span>
+              <span class="fc-dot" aria-hidden="true">·</span>
+              <span>{manual.count}</span>
+            </p>
+          </div>
+        </div>
+
+        <svg class="fc-manual-chevron" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+          <path fill-rule="evenodd" d="M8.22 5.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.75.75 0 0 1-1.06-1.06L11.94 10 8.22 6.28a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd" />
+        </svg>
+      </div>
+
+      <p class="fc-manual-desc">{manual.description}</p>
+
+      <ul class="fc-manual-links" aria-label={`Popular ${manual.title} pages`}>
+        {manual.links.map((item) => (
+          <li>
+            <a href={item.href}>
+              <span>{item.label}</span>
+              <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                <path fill-rule="evenodd" d="M8.22 5.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.75.75 0 0 1-1.06-1.06L11.94 10 8.22 6.28a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd" />
+              </svg>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </article>
+  ))}
+</section>
+
+<style>
+  .fc-manuals-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+    gap: 1rem;
+    margin-block: 1rem 2rem;
+  }
+
+  .fc-manual-card {
+    container-type: inline-size;
+    position: relative;
+    overflow: clip;
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+    padding: 1.25rem;
+    border-radius: 1rem;
+    background: var(--fc-card-bg);
+    border: 1px solid var(--fc-card-border);
+    box-shadow: var(--fc-card-shadow);
+    transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+  }
+
+  .fc-manual-card:has(a.card-link:hover) {
+    border-color: var(--fc-card-border-hover);
+    box-shadow: var(--fc-card-shadow-hover);
+    transform: translateY(-2px);
+  }
+
+  .fc-manual-card:has(a.card-link:hover) .fc-manual-title a {
+    color: var(--sl-color-text-accent);
+  }
+
+  .fc-manual-card:has(a.card-link:hover) .fc-manual-icon {
+    transform: scale(1.03);
+  }
+
+  .fc-manual-card:has(a.card-link:hover) .fc-manual-chevron {
+    color: var(--sl-color-text-accent);
+    transform: translateX(2px);
+  }
+
+  .fc-manual-card:has(a.card-link:hover) .fc-card-watermark {
+    color: var(--fc-watermark-hover);
+    transform: rotate(-12deg) scale(1.05);
+  }
+
+  .fc-manual-card:has(a.card-link:focus-visible) {
+    outline: 2px solid var(--sl-color-accent);
+    outline-offset: 2px;
+  }
+
+  /* Subtle ambient watermark silhouette matching CatalogAppCard.vue */
+  .fc-card-watermark {
+    pointer-events: none;
+    user-select: none;
+    position: absolute;
+    right: -1rem;
+    bottom: -1.5rem;
+    width: 7rem;
+    height: 7rem;
+    color: var(--fc-watermark);
+    transform: rotate(-12deg);
+    transition: color 260ms ease, transform 260ms ease;
+  }
+
+  .fc-card-watermark svg {
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Stretched primary link covering card while keeping quick links independently clickable */
+  .fc-manual-card a.card-link {
+    color: var(--sl-color-white);
+    text-decoration: none;
+    transition: color 140ms ease;
+  }
+
+  .fc-manual-card a.card-link:focus-visible {
+    outline: none;
+  }
+
+  .fc-manual-card a.card-link::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  .fc-manual-card a:not(.card-link) {
+    position: relative;
+    z-index: 1;
+  }
+
+  .fc-manual-top {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .fc-manual-identity {
+    display: flex;
+    align-items: center;
+    gap: 0.875rem;
+    min-width: 0;
+  }
+
+  .fc-manual-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 3rem;
+    height: 3rem;
+    flex-shrink: 0;
+    border-radius: 0.75rem;
+    background: var(--fc-tile-bg);
+    border: 0.5px solid var(--fc-tile-border);
+    box-shadow: var(--fc-tile-shadow);
+    color: var(--fc-tile-icon);
+    transition: transform 200ms ease;
+  }
+
+  .fc-manual-icon svg {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+
+  .fc-manual-heading {
+    min-width: 0;
+  }
+
+  .fc-manual-title {
+    margin: 0;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    letter-spacing: -0.015em;
+    line-height: 1.3;
+  }
+
+  .fc-manual-audience {
+    margin: 0.125rem 0 0;
+    font-size: 0.75rem;
+    color: var(--fc-muted-meta);
+  }
+
+  .fc-dot {
+    margin-inline: 0.3rem;
+    opacity: 0.6;
+  }
+
+  .fc-manual-chevron {
+    width: 1rem;
+    height: 1rem;
+    flex-shrink: 0;
+    color: var(--sl-color-gray-4);
+    transition: color 140ms ease, transform 140ms ease;
+  }
+
+  .fc-manual-desc {
+    position: relative;
+    z-index: 1;
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.6;
+    color: var(--fc-body-copy);
+  }
+
+  .fc-manual-links {
+    position: relative;
+    z-index: 1;
+    list-style: none;
+    margin: auto 0 0;
+    padding: 0.625rem 0 0;
+    border-top: 1px solid var(--fc-card-divider);
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+  }
+
+  .fc-manual-links a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.375rem 0.5rem;
+    margin-inline: -0.5rem;
+    border-radius: 0.5rem;
+    font-size: 0.8125rem;
+    color: var(--sl-color-gray-1);
+    text-decoration: none;
+    transition: background-color 140ms ease, color 140ms ease;
+  }
+
+  .fc-manual-links a svg {
+    width: 0.875rem;
+    height: 0.875rem;
+    color: var(--sl-color-gray-4);
+    flex-shrink: 0;
+    transition: color 140ms ease;
+  }
+
+  .fc-manual-links a:hover,
+  .fc-manual-links a:focus-visible {
+    background-color: var(--fc-icon-hover-bg);
+    color: var(--sl-color-text-accent);
+  }
+
+  .fc-manual-links a:hover svg,
+  .fc-manual-links a:focus-visible svg {
+    color: var(--sl-color-text-accent);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .fc-manual-card,
+    .fc-manual-icon,
+    .fc-manual-chevron,
+    .fc-card-watermark,
+    .fc-manual-links a {
+      transition: none;
+      transform: none;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .fc-card-watermark {
+      display: none;
+    }
+
+    .fc-manual-card {
+      border: 1px solid CanvasText;
+      box-shadow: none;
+    }
+
+    .fc-manual-card:has(a.card-link:hover),
+    .fc-manual-card:has(a.card-link:focus-visible) {
+      outline: 2px solid Highlight;
+    }
+
+    .fc-manual-icon {
+      border: 1px solid CanvasText;
+      box-shadow: none;
+    }
+  }
+</style>
