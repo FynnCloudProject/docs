@@ -40,6 +40,56 @@ export default defineConfig({
         {
           tag: 'meta',
           attrs: {
+            name: 'apple-mobile-web-app-title',
+            content: 'FynnCloud Docs',
+          },
+        },
+        {
+          tag: 'link',
+          attrs: {
+            rel: 'icon',
+            href: '/favicon.ico',
+            sizes: '48x48',
+          },
+        },
+        {
+          tag: 'link',
+          attrs: {
+            rel: 'icon',
+            type: 'image/png',
+            href: '/favicon-96x96.png',
+            sizes: '96x96',
+          },
+        },
+        {
+          tag: 'link',
+          attrs: {
+            rel: 'icon',
+            type: 'image/png',
+            href: '/favicon-32x32.png',
+            sizes: '32x32',
+          },
+        },
+        {
+          tag: 'link',
+          attrs: {
+            rel: 'icon',
+            type: 'image/png',
+            href: '/favicon-16x16.png',
+            sizes: '16x16',
+          },
+        },
+        {
+          tag: 'link',
+          attrs: {
+            rel: 'apple-touch-icon',
+            sizes: '180x180',
+            href: '/apple-touch-icon.png',
+          },
+        },
+        {
+          tag: 'meta',
+          attrs: {
             property: 'og:site_name',
             content: 'FynnCloud Documentation',
           },
