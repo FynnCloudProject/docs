@@ -39,7 +39,7 @@ const { siteTitleHref } = Astro.locals.starlightRoute;
     gap: 0.625rem;
     height: 1.75rem;
     text-decoration: none;
-    color: var(--fc-brand-light);
+    color: black;
     white-space: nowrap;
     min-width: 0;
     flex-shrink: 0;
@@ -47,7 +47,7 @@ const { siteTitleHref } = Astro.locals.starlightRoute;
   }
 
   :global([data-theme='dark']) .fc-site-title {
-    color: var(--fc-brand-dark);
+    color: white;
   }
 
   .fc-wordmark {
@@ -58,11 +58,11 @@ const { siteTitleHref } = Astro.locals.starlightRoute;
   }
 
   .fc-wordmark-docs {
-    color: #4f46e5;
+    color: #2679ff;
   }
 
   :global([data-theme='dark']) .fc-wordmark-docs {
-    color: #818cf8;
+    color: #2679ff;
   }
 
   @media (forced-colors: active) {
