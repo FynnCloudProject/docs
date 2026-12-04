@@ -1,25 +1,25 @@
 ---
 title: FynnCloud AIO (Recommended)
-description: Deploy and operate the hardened FynnCloud All-In-One supervisor with automatic Caddy HTTPS, EuroOffice, LiveKit SFU, signed atomic updates, and encrypted backups.
+description: Deploy and operate the FynnCloud All-In-One supervisor with automatic Caddy HTTPS, optional EuroOffice and LiveKit calling, signed atomic updates, and encrypted backups.
 ---
 
-**FynnCloud AIO** (`fynncloud-aio`) is the recommended way to self-host FynnCloud on a Linux server. A single lightweight supervisor container reconciles your entire stack from `/data/stack.yaml`, manages TLS certificates via Caddy, runs optional **EuroOffice** and **LiveKit SFU** components, orchestrates sandboxed third-party apps on isolated per-app networks, executes consistent encrypted `restic` backups, and applies **ECDSA P-256 signed atomic updates** with automatic health-checked rollback.
+**FynnCloud AIO** (`fynncloud-aio`) is the recommended way to self-host FynnCloud on a Linux server. A single lightweight supervisor container manages your entire stack from `/data/stack.yaml`, handles HTTPS certificates via Caddy, runs optional **EuroOffice** (in-browser documents) and **LiveKit** (group audio/video calls) services, isolates third-party apps on per-app networks, executes encrypted `restic` backups, and applies **cryptographically signed atomic updates** with automatic rollback.
 
 ## Prerequisites
 
 - **OS:** 64-bit Linux (`amd64` or `arm64`) with Docker Engine 24+
-- **Hardware:** Minimum 2 vCPU / 2 GB RAM for core FynnCloud; add **~1.5 GB RAM** if enabling **EuroOffice**, and **~256 MB RAM** if enabling **LiveKit SFU**
+- **Hardware:** Minimum 2 vCPU / 2 GB RAM for core FynnCloud; add **~1.5 GB RAM** for **EuroOffice**, and **~256 MB RAM** for **LiveKit**
 - **DNS:** An `A` / `AAAA` record pointing your domain (e.g. `cloud.example.com`) to the server
 - **Firewall Ports:**
   - Direct HTTPS mode (built-in Caddy): `80/tcp` and `443/tcp` (plus `443/udp` for HTTP/3)
-  - Reverse-proxy mode (`--behind-proxy`): only local bind (`127.0.0.1:11000` by default)
-  - Optional LiveKit SFU (`--enable-livekit`): `7882/udp` (single-port WebRTC UDP mux), `7881/tcp` (ICE/TCP fallback), and `3478/udp` (embedded TURN)
+  - Reverse-proxy mode (`--behind-proxy`): local port only (`127.0.0.1:11000` by default)
+  - Optional LiveKit (`--enable-livekit`): `7882/udp`, `7881/tcp`, and `3478/udp`
 
 ---
 
 ## Quick Start (`setup`)
 
-Run the interactive setup wizard (or pass flags for headless automation):
+Run the interactive setup wizard:
 
 ```bash
 docker run -it --rm \
@@ -29,7 +29,7 @@ docker run -it --rm \
   ghcr.io/fynncloudproject/aio:stable setup
 ```
 
-For unattended / CI provisioning, pass flags or `FYNNCLOUD_*` environment variables:
+For unattended / automated provisioning, pass flags or `FYNNCLOUD_*` environment variables:
 
 ```bash
 docker run --rm \
@@ -44,36 +44,36 @@ docker run --rm \
     --non-interactive
 ```
 
-When `setup` completes, AIO starts the persistent `fynncloud-aio` supervisor container and core stack (`fynncloud-postgres`, `fynncloud-redis`, `fynncloud-server`, `fynncloud-web`, `fynncloud-proxy`, plus any enabled optional components) and prints a one-time **Setup URL** (valid for 30 minutes) to create your first administrator account—or restore directly from an existing backup before creating any users.
+When `setup` finishes, AIO starts the `fynncloud-aio` supervisor and the full stack (`fynncloud-postgres`, `fynncloud-redis`, `fynncloud-server`, `fynncloud-web`, `fynncloud-proxy`, plus enabled optional components) and prints a one-time **Setup URL** (valid for 30 minutes) to create your first admin account—or restore directly from an existing backup.
 
 :::caution[Subpath defaults for EuroOffice and LiveKit]
 By default, AIO serves optional components on **subpaths of your primary domain**:
 - **EuroOffice:** `https://<domain>/eurooffice`
-- **LiveKit SFU signaling:** `wss://<domain>/livekit`
+- **LiveKit signaling:** `wss://<domain>/livekit`
 
-You do **not** need separate subdomains (`office.cloud.example.com` or `rtc.cloud.example.com`) unless you explicitly configure `components.eurooffice.domain` or `components.livekit.domain` in `/data/stack.yaml`. In `--behind-proxy` mode, forwarding an unconfigured hostname to Caddy produces **`421 Misdirected Request`** because Caddy generates strict host matchers from `stack.yaml`. See [Reverse Proxy Setup](/admin/installation/reverse-proxy/).
+You do **not** need separate subdomains (`office.cloud.example.com` or `rtc.cloud.example.com`) unless you explicitly configure `components.eurooffice.domain` or `components.livekit.domain` in `/data/stack.yaml`. In `--behind-proxy` mode, forwarding an unconfigured hostname to Caddy returns **`421 Misdirected Request`**. See [Reverse Proxy Setup](/admin/installation/reverse-proxy/).
 :::
 
 ---
 
-## CLI Subcommands & Flags
+## CLI Subcommands & Options
 
 ### `setup` — Fresh Installation
 
-| CLI Flag | Environment Equivalent | Default | Description |
-| :--- | :--- | :--- | :--- |
-| `--domain`, `-d` | `FYNNCLOUD_DOMAIN` | *(prompted)* | Public domain name (e.g. `cloud.example.com` or `localhost`) |
-| `--behind-proxy` | `FYNNCLOUD_BEHIND_PROXY` | `false` | Skip automatic Caddy TLS; listen over HTTP for an external reverse proxy |
-| `--http-port` | `FYNNCLOUD_HTTP_PORT` | `80` (Caddy) / `11000` (`--behind-proxy`) | Host HTTP port published by `fynncloud-proxy` |
-| `--bind-address` | `FYNNCLOUD_BIND_ADDRESS` | `0.0.0.0` (Caddy) / `127.0.0.1` (`--behind-proxy`) | Host IP interface to bind |
-| `--channel` | `FYNNCLOUD_CHANNEL` | `stable` | Signed release channel (`stable` or `beta`) |
-| `--enable-office` | `FYNNCLOUD_ENABLE_OFFICE` | `false` | Deploy EuroOffice document server (~1.5 GB RAM) |
-| `--enable-livekit` | `FYNNCLOUD_ENABLE_LIVEKIT` | `false` | Deploy LiveKit WebRTC SFU + embedded TURN (~256 MB RAM) |
-| `--non-interactive` | `FYNNCLOUD_NON_INTERACTIVE` | `false` | Disable interactive TTY prompts (fail if required options are missing) |
+| CLI Flag | Environment Variable | Required | Default | Description |
+| :--- | :--- | :---: | :--- | :--- |
+| `--domain`, `-d` | `FYNNCLOUD_DOMAIN` | **Recommended** | `localhost` *(prompted interactively)* | Public domain name (e.g. `cloud.example.com`). Always specify in production. |
+| `--behind-proxy` | `FYNNCLOUD_BEHIND_PROXY` | Optional | `false` | Skip automatic Caddy TLS and listen over HTTP for an external reverse proxy. |
+| `--http-port` | `FYNNCLOUD_HTTP_PORT` | Optional | `80` *(Caddy)* / `11000` *(`--behind-proxy`)* | Host HTTP port published by `fynncloud-proxy`. |
+| `--bind-address` | *(CLI flag only)* | Optional | `0.0.0.0` *(Caddy)* / `127.0.0.1` *(`--behind-proxy`)* | Host IP interface to bind. |
+| `--channel` | `FYNNCLOUD_CHANNEL` | Optional | `stable` | Release channel (`stable` or `beta`). |
+| `--enable-office` | `FYNNCLOUD_ENABLE_OFFICE` | Optional | `false` | Deploy EuroOffice document server (~1.5 GB RAM). |
+| `--enable-livekit` | `FYNNCLOUD_ENABLE_LIVEKIT` | Optional | `false` | Deploy LiveKit media server for group audio/video calls and screen sharing (~256 MB RAM). |
+| `--non-interactive` | `FYNNCLOUD_NON_INTERACTIVE` | Optional | `false` | Skip interactive prompts (also enabled automatically when no TTY is attached). |
 
 ### `migrate` — Adopt an Existing Docker Compose Deployment
 
-Migrate an existing standalone FynnCloud Docker Compose stack into AIO with zero data loss:
+Migrate a standalone FynnCloud Docker Compose stack into AIO without losing data:
 
 ```bash
 docker run -it --rm \
@@ -99,54 +99,45 @@ docker run -it --rm \
 | `--yes`, `-y` | Skip interactive confirmation prompts |
 | `--force` | Overwrite an existing AIO configuration or non-empty target volumes |
 
-### `upgrade` — CLI Reconcile & Supervisor Self-Swap
+### `upgrade` — Reconcile Stack or Update Supervisor
 
-Reconcile the stack or swap the running `fynncloud-aio` supervisor container from the CLI:
+Reconcile the stack from `/data/stack.yaml` or update the running `fynncloud-aio` supervisor container:
 
 | CLI Flag | Description |
 | :--- | :--- |
 | `--enable-office` | Enable EuroOffice if not already enabled |
-| `--enable-livekit` | Enable LiveKit SFU if not already enabled |
+| `--enable-livekit` | Enable LiveKit if not already enabled |
 | `--no-pull` | Reconcile using already-present local images without pulling |
-| `--handoff-delay <sec>` | Delay in seconds before `fynncloud-aio-upgrader` swaps the supervisor container |
+| `--handoff-delay <sec>` | Delay in seconds before swapping the supervisor container |
 
 ### `serve` & `recovery-kit`
 
-- `serve` — Runs the long-lived AIO supervisor daemon (the container's default entrypoint). Listens exclusively on the Unix domain socket (`/run/fynncloud-aio/aio.sock`) with zero TCP ports exposed.
-- `recovery-kit` — Prints the 6-field **Recovery Kit JSON** directly to stdout from `/data/secrets.json` and `/data/stack.yaml` (useful when `AIO_ALLOW_SOCKET_RECOVERY_KIT=false` disables UI export).
+- `serve` — Runs the AIO supervisor daemon (the container's default entrypoint), listening only on a local Unix socket (`/run/fynncloud-aio/aio.sock`) with no TCP ports exposed.
+- `recovery-kit` — Prints the instance **Recovery Kit JSON** to stdout from `/data/secrets.json` and `/data/stack.yaml` (required if you disable Recovery Kit export from the Admin UI with `AIO_ALLOW_SOCKET_RECOVERY_KIT=false`).
 
 ---
 
-## Architecture & Security Model
+## Security & Network Isolation
 
-### Container & Network Topology
+### Network Topology
 
-AIO creates **two core Docker networks** plus **one dedicated network per installed app**:
+AIO creates **two core Docker networks** plus **one isolated network per installed app**:
 
-1. **`fynncloud-frontend`** *(bridge)* — Connects `fynncloud-proxy` (Caddy), `fynncloud-web`, `fynncloud-server`, optional `fynncloud-eurooffice`, and optional `fynncloud-livekit` signaling (`:7880`).
-2. **`fynncloud-backend`** *(`internal: true`)* — Strictly air-gapped data plane for `fynncloud-postgres` (`pgvector/pgvector`) and `fynncloud-redis` (RDB persistence `save 60 1`). No outbound internet access.
-3. **`fynncloud-app-net-<appId>`** *(per installed app; `internal: true` by default)* — Every installed third-party app receives its own isolated Docker network connecting only that app container, `fynncloud-server`, and (if the app requests a Postgres database) `fynncloud-postgres`. Apps cannot scan or reach each other laterally.
+1. **`fynncloud-frontend`** *(bridge)* — Connects Caddy (`fynncloud-proxy`), web frontend, API server, optional EuroOffice, and optional LiveKit signaling.
+2. **`fynncloud-backend`** *(internal, no internet access)* — Air-gapped data network for PostgreSQL and Redis.
+3. **`fynncloud-app-net-<appId>`** *(per installed app; internal by default)* — Connects only that app container, `fynncloud-server`, and (if required by the app) PostgreSQL. Installed apps cannot scan or reach each other.
 
-### Unix Socket Control Plane & Step-Up Auth
+### Control Plane & Re-Authentication
 
-`fynncloud-server` never mounts `/var/run/docker.sock`. Instead, it communicates with `fynncloud-aio` over a shared Unix socket (`/run/fynncloud-aio/aio.sock`) authenticated by **HMAC-SHA256** (`AIO_HMAC_SECRET` stored in `/data/secrets.json` and mounted read-only as a secret file).
+`fynncloud-server` never mounts `/var/run/docker.sock`. Instead, it sends authenticated requests to `fynncloud-aio` over a local Unix socket, and every privileged action is written to an append-only audit log inside `/data`.
 
-High-impact actions invoked from **Administration → System** require a short-lived **Step-Up verification token** (5-minute TTL, scoped to one exact action string and verified via WebAuthn Passkey with user verification, TOTP code, or password fallback **only** if neither Passkeys nor TOTP are enrolled):
-
-| Step-Up Action String | Protected Operation |
-| :--- | :--- |
-| `recovery-kit` | Exporting the instance Recovery Kit JSON from Admin UI |
-| `updates:apply` | Applying signed stack updates **and** supervisor self-updates |
-| `backups:config` | Modifying restic backup schedule, repository, credentials, or retention |
-| `restore` | Restoring the instance from a backup snapshot |
-
-All privileged requests are appended to an immutable audit log inside `/data`.
+Sensitive actions in **Administration → System**—exporting the **Recovery Kit**, **applying updates**, changing **backup configuration**, and **restoring a backup**—require fresh **Step-Up verification** (Passkey or 2FA code, or password only if neither is set up).
 
 ---
 
-## `/data/stack.yaml` Schema Reference
+## `/data/stack.yaml` Reference
 
-AIO persists desired state to `/data/stack.yaml` (inside the `fynncloud_aio_data` volume) and keeps generated credentials separately in `/data/secrets.json` (mode `0600`).
+AIO stores your desired stack configuration in `/data/stack.yaml` (inside `fynncloud_aio_data`) and generated secrets separately in `/data/secrets.json` (mode `0600`):
 
 ```yaml
 # FynnCloud AIO stack configuration
@@ -202,29 +193,29 @@ volumes:
   eurooffice_lib: "fynncloud_onlyoffice_lib"
 ```
 
-After manually editing `/data/stack.yaml`, trigger a reconcile from **Administration → System → Reconcile** or run `fynncloud-aio upgrade --no-pull`.
+After manually editing `/data/stack.yaml`, click **Reconcile** in **Administration → System** or run `fynncloud-aio upgrade --no-pull`.
 
 ---
 
 ## Supervisor Environment Variables
 
-These environment variables configure the `fynncloud-aio` supervisor container itself:
+All supervisor environment variables below are **Optional**—most installations leave them at their defaults:
 
-| Variable | Default | Purpose |
-| :--- | :--- | :--- |
-| `AIO_DATA_DIR` | `/data` | Path for `stack.yaml`, `secrets.json`, audit log, and staging files |
-| `AIO_LISTEN_SOCKET` *(alias `AIO_SOCKET_PATH`)* | `/run/fynncloud-aio/aio.sock` | Unix domain socket path exposed to `fynncloud-server` |
-| `AIO_DOCKER_SOCKET` *(alias `DOCKER_HOST`)* | `/var/run/docker.sock` | Docker Engine daemon socket or TCP endpoint |
-| `AIO_SOCKET_GID` | *(unset)* | Optional GID applied to the Unix socket for non-root server access |
-| `AIO_RELEASE_FEED_URL` | `https://releases.fynncloud.ch/aio/v1` | Base URL for ECDSA P-256 signed release manifests (override for air-gapped mirrors) |
-| `AIO_RELEASE_PUBLIC_KEY_PEM` | *(built-in official key)* | Custom PEM public key for verifying signed private release feeds |
-| `AIO_ALLOW_CUSTOM_RELEASE_REPOS` | `false` | Permit release envelopes referencing container registries outside the official defaults |
-| `AIO_ALLOW_UNSIGNED_SUPERVISOR_UPDATE` | `false` | Allow updating the supervisor without a signed feed entry (development only) |
-| `AIO_ALLOW_DOWNGRADE` | `false` | Allow applying an older release version than currently installed |
-| `AIO_ALLOW_HOST_LOOPBACK_DEV` | `false` | Allow app containers to reach host loopback services during local development |
-| `AIO_ALLOW_WRITABLE_APP_ROOTFS` | `false` | Relax read-only root filesystem enforcement on installed app containers |
-| `AIO_APPS_NETWORK_INTERNAL` | `true` | Keep per-app Docker networks `internal: true` (no outbound internet from apps) |
-| `AIO_ALLOW_SOCKET_RECOVERY_KIT` | `true` | Set `false` to block Recovery Kit export over the Admin UI socket (CLI `recovery-kit` only) |
-| `LOG_LEVEL` | `info` | Supervisor log verbosity (`debug`, `info`, `warning`, `error`) |
+| Variable | Required | Default | Description |
+| :--- | :---: | :--- | :--- |
+| `AIO_DATA_DIR` | Optional | `/data` | Directory for `stack.yaml`, `secrets.json`, audit log, and staging files. |
+| `AIO_LISTEN_SOCKET` *(alias `AIO_SOCKET_PATH`)* | Optional | `/run/fynncloud-aio/aio.sock` | Unix socket path shared with `fynncloud-server`. |
+| `AIO_DOCKER_SOCKET` *(alias `DOCKER_HOST`)* | Optional | `/var/run/docker.sock` | Docker Engine daemon socket or TCP endpoint. |
+| `AIO_SOCKET_GID` | Optional | *(unset)* | Optional group ID applied to the Unix socket for non-root access. |
+| `AIO_RELEASE_FEED_URL` | Optional | `https://releases.fynncloud.ch/aio/v1` | Release feed URL (override for private or air-gapped mirrors). |
+| `AIO_RELEASE_PUBLIC_KEY_PEM` | Optional | *(built-in official key)* | Custom PEM public key for verifying a private release feed. |
+| `AIO_ALLOW_CUSTOM_RELEASE_REPOS` | Optional | `false` | Allow releases referencing container registries outside official defaults. |
+| `AIO_ALLOW_UNSIGNED_SUPERVISOR_UPDATE` | Optional | `false` | Allow updating the supervisor without a signed release entry (development only). |
+| `AIO_ALLOW_DOWNGRADE` | Optional | `false` | Allow rolling back to an older release version than currently installed. |
+| `AIO_ALLOW_HOST_LOOPBACK_DEV` | Optional | `false` | Allow app containers to reach host loopback services during local development. |
+| `AIO_ALLOW_WRITABLE_APP_ROOTFS` | Optional | `false` | Relax read-only filesystem enforcement on installed app containers. |
+| `AIO_APPS_NETWORK_INTERNAL` | Optional | `true` | Keep per-app Docker networks internal with no outbound internet access. |
+| `AIO_ALLOW_SOCKET_RECOVERY_KIT` | Optional | `true` | Set `false` to disable Recovery Kit export from the Admin UI (CLI `recovery-kit` only). |
+| `LOG_LEVEL` | Optional | `info` | Supervisor log verbosity (`debug`, `info`, `warning`, `error`). |
 
-For backup schedules, restore drills, Recovery Kits, and atomic update rollback procedures, see [Upgrades, Backups & Recovery](/admin/operations/upgrades-and-backups/).
+For backups, restore drills, Recovery Kits, and update rollbacks, see [Upgrades, Backups & Recovery](/admin/operations/upgrades-and-backups/).

@@ -6,8 +6,9 @@
   --sl-nav-height: 3.5rem;
   --sl-nav-pad-x: 1rem;
   --sl-nav-pad-y: 0rem;
-  --sl-sidebar-width: 17.25rem;
-  --sl-content-width: 48rem;
+  --sl-sidebar-width: 16.75rem;
+  --sl-content-width: 64rem;
+  --fc-toc-width: 14.5rem;
   --sl-text-h1: 1.875rem;
   --sl-text-h2: 1.375rem;
   --sl-text-h3: 1.125rem;
@@ -285,6 +286,33 @@ site-search dialog {
   padding-top: 0;
 }
 
+/* --- Wider desktop content column while keeping the right TOC a fixed, readable width --- */
+@media (min-width: 72rem) {
+  [data-has-sidebar][data-has-toc] .main-pane {
+    flex: 1 1 0%;
+    min-width: 0;
+    width: auto;
+    --sl-content-margin-inline: auto;
+  }
+
+  [data-has-sidebar][data-has-toc] .right-sidebar-container {
+    flex: 0 0 var(--fc-toc-width);
+    width: var(--fc-toc-width);
+  }
+
+  [data-has-sidebar][data-has-toc] .right-sidebar {
+    inset-inline-end: 0;
+    width: var(--fc-toc-width);
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  .right-sidebar-panel .sl-container {
+    width: 100%;
+    max-width: none;
+  }
+}
+
 /* --- Sidebar & Topic Switcher --- */
 .sidebar-pane {
   border-inline-end: 1px solid var(--sl-color-hairline);
@@ -354,6 +382,20 @@ h1#_top {
 
 .sl-markdown-content table {
   font-size: 0.84rem;
+  max-inline-size: 100%;
+  overflow-x: auto;
+}
+
+.sl-markdown-content :is(th, td):not(:where(.not-content *)) {
+  padding: 0.5rem 0.75rem;
+}
+
+.sl-markdown-content :is(th:first-child, td:first-child):not(:where(.not-content *)) {
+  padding-inline-start: 0;
+}
+
+.sl-markdown-content :is(th:last-child, td:last-child):not(:where(.not-content *)) {
+  padding-inline-end: 0;
 }
 
 .sl-markdown-content th {

@@ -1,48 +1,47 @@
 ---
 title: Push Notifications & PushRelay
-description: Understand FynnCloud's zero-knowledge HPKE push architecture, configure server push overrides or UnifiedPush, and self-host FynnCloud PushRelay.
+description: How encrypted mobile push notifications work, optional FynnCloud Server push overrides, UnifiedPush, and self-hosting PushRelay.
 ---
 
-Mobile operating systems require Apple APNs (`.p8` signing keys bound to an Apple Developer Team ID) or Firebase Cloud Messaging (FCM) to wake suspended apps, ring incoming CallKit calls, and trigger Apple File Provider refreshes. Self-hosted FynnCloud servers cannot bundle official Apple/Google private keys directly—so FynnCloud solves this with a **stateless, zero-knowledge PushRelay** combined with **end-to-end HPKE encryption**.
+Mobile operating systems require Apple APNs or Google Firebase Cloud Messaging (FCM) to wake suspended apps, ring incoming calls, and trigger background file sync. Because self-hosted servers cannot bundle official Apple or Google signing keys, FynnCloud uses a **stateless, zero-knowledge PushRelay** paired with **end-to-end encryption**.
 
-## Zero-Knowledge Privacy Architecture
+## Privacy & Encryption
 
-Every user alert, background dismiss, and VoIP call notification is encrypted on your **self-hosted FynnCloud Server** using **HPKE (`DHKEM(X25519, HKDF-SHA256)` + `HKDF-SHA256` + `AES-256-GCM`, info `"fynncloud-push-v1"`)** directly to each mobile device's 32-byte X25519 public key before leaving your server:
+Every alert, notification dismissal, and incoming call signal is encrypted on your self-hosted FynnCloud Server using **end-to-end HPKE encryption (X25519 + AES-256-GCM)** to each device's public key before it ever leaves your server:
 
-- **What PushRelay, Apple APNs, and Google FCM see:** Only routing metadata (device token, app bundle/topic, urgency, TTL, hashed `collapseId`, `keyId`, and opaque base64 `ciphertext`).
-- **What stays strictly invisible to relays and push providers:** Sender names, message previews, room titles, deep-link routes, sound preferences, and metadata.
-- **On-device decryption:** The native app decrypts the ciphertext locally (for example inside `TalkNotificationServiceExtension` on iOS/macOS) using the private key stored in its device Keychain.
-- **File Provider wakeups (`apns-fileprovider`):** Carry no user content—only `containerIdentifier` (`NSFileProviderWorkingSetContainerItemIdentifier`) and the account's File Provider `domain` consumed directly by Apple's `fileproviderd` daemon.
-- **Zero disk persistence:** The official `FynnCloudProject/PushRelay` service stores nothing on disk, emits no per-request route access logs, and hashes rate-limit IP/token keys in memory with SHA-256.
+- **What PushRelay, Apple, and Google see:** Only routing metadata (device token, app topic, urgency, TTL, and an opaque encrypted payload).
+- **What stays private:** Sender names, message previews, room titles, links, and notification content. Only the user's device can decrypt them using the private key in its secure keychain.
+- **Background file sync wakeups:** Carry no user content—only a wakeup signal telling macOS Finder or the iOS Files app to refresh changes.
+- **No relay storage:** The official PushRelay stores nothing on disk and does not log per-request notification traffic.
 
 ---
 
-## Default Behavior vs Server Overrides
+## Default Behavior & Server Overrides
 
-Out of the box, official FynnCloud Apple clients (`FynnCloud-Apple` and `FynnCloudTalk-Apple`) use FynnCloud's hosted stateless relay (`https://push.fynncloud.ch/v1/push`) with **zero administrator setup required**—your server only needs outbound HTTPS (`443/tcp`) access.
+Out of the box, official FynnCloud mobile apps use FynnCloud's hosted stateless relay (`https://push.fynncloud.ch/v1/push`) with **zero configuration required**—your server only needs outbound HTTPS (`443/tcp`) access.
 
-You can customize, restrict, or redirect push delivery using these `fynncloud-server` environment variables:
+All FynnCloud Server push environment variables below are **Optional** (boot-time; require a server restart):
 
-| Environment Variable | Default | Purpose |
-| :--- | :--- | :--- |
-| `PUSH_CORE_GATEWAYS` | `https://push.fynncloud.ch/v1/push` | Comma-separated allowlisted relay URLs for official core clients (`appID = "core"`). |
-| `PUSH_GATEWAY_OVERRIDES` | *(empty)* | Comma-separated `appId=https://relay.example.com/v1/push` pairs that override a specific app's manifest push gateway (e.g. `core=https://push.corp.example/v1/push,talk=https://push.corp.example/v1/push`). |
-| `PUSH_GATEWAY_SECRETS` | *(empty)* | Comma-separated `https://relay.example.com/v1/push=<bearer-secret>` pairs sent as `Authorization: Bearer <secret>` when authenticating to a private PushRelay. |
-| `PUSH_ALLOW_UNIFIEDPUSH` | `false` | Set `true` to allow Android/open-source clients to register arbitrary public `https://` **UnifiedPush** distributor endpoints (dispatched directly from FynnCloud Server without touching PushRelay; SSRF-protected to public IPs over HTTPS only). |
-| `PUSH_CORE_FILEPROVIDER_ENABLED` | `true` | Enable debounced (1.5s) `apns-fileprovider` wakeup signals for macOS/iOS Finder/Files instant sync. Set `false` to disable. |
-| `PUSH_CORE_VOIP_ENABLED` | `false` | Allow `apns-voip` registrations under the `core` app ID. *(Talk uses its own `talk` app ID, which unlocks VoIP via `notifications:send` + `rtc:rooms`.)* |
+| Environment Variable | Required | Default | Description |
+| :--- | :---: | :--- | :--- |
+| `PUSH_CORE_GATEWAYS` | Optional | `https://push.fynncloud.ch/v1/push` | Comma-separated allowlisted PushRelay URLs for official core FynnCloud apps. |
+| `PUSH_GATEWAY_OVERRIDES` | Optional | `""` | Comma-separated `appId=https://relay.example.com/v1/push` mappings that redirect specific apps (including `core=...` or `talk=...`) to a custom PushRelay. |
+| `PUSH_GATEWAY_SECRETS` | Optional | `""` | Comma-separated `https://relay.example.com/v1/push=<secret>` bearer tokens used to authenticate to a private PushRelay. |
+| `PUSH_ALLOW_UNIFIEDPUSH` | Optional | `false` | Set `true` to allow Android/open-source clients to register public `https://` UnifiedPush endpoints (delivered directly from FynnCloud Server without PushRelay). |
+| `PUSH_CORE_FILEPROVIDER_ENABLED` | Optional | `true` | Enable instant background sync wakeups for macOS Finder and the iOS Files app. Set `false` to disable. |
+| `PUSH_CORE_VOIP_ENABLED` | Optional | `false` | Allow VoIP push registrations under the `core` app ID (FynnCloud Talk uses its own `talk` app ID automatically). |
 
-:::note[SSRF protection on outbound push URLs]
-`HTTPClientPushRelayTransport` validates that every PushRelay and UnifiedPush target uses `https://` without embedded credentials and resolves **strictly to public IP addresses** (`AppEndpointValidator.resolvesOnlyToPublicIPs`). Private RFC1918/loopback targets are refused.
+:::note[Outbound push security]
+For SSRF protection, FynnCloud only delivers push requests over `https://` to public IP addresses. Private network or loopback push targets are rejected.
 :::
 
 ---
 
-## Self-Hosting `FynnCloud PushRelay`
+## Self-Hosting PushRelay
 
-If you build and sign your own iOS/macOS or Android forks of FynnCloud / Talk with your own Apple Developer Team ID or Firebase project, run [`FynnCloudProject/PushRelay`](https://github.com/FynnCloudProject/PushRelay) (`fynncloud-push`).
+You only need to self-host [`FynnCloudProject/PushRelay`](https://github.com/FynnCloudProject/PushRelay) if you build and sign your own iOS/macOS or Android forks with your own Apple Developer Team ID or Firebase project.
 
-### Container Deployment
+### Container Setup
 
 ```yaml
 services:
@@ -64,35 +63,47 @@ services:
 
 ### PushRelay Environment Variables
 
+Configure at least one transport (**Apple APNs**, **Google FCM**, or both).
+
+#### Apple APNs
+
 | Variable | Required | Default | Description |
-| :--- | :--- | :--- | :--- |
-| `APNS_TEAM_ID` | For APNs | — | 10-character Apple Developer Team ID |
-| `APNS_KEY_ID` | For APNs | — | 10-character APNs `.p8` Key ID |
-| `APNS_PRIVATE_KEY_PATH` | 1 of 3 for APNs | — | File path to `.p8` key (alternatives: `APNS_PRIVATE_KEY` or `APNS_PRIVATE_KEY_BASE64`) |
-| `APNS_ALLOWED_TOPICS` | ≥ 1 APNs topic | — | Comma-separated bundle IDs for alert & background pushes |
-| `APNS_ALLOWED_VOIP_TOPICS` | ≥ 1 APNs topic | — | Comma-separated `*.voip` topics (e.g. `ch.fynncloud.talk.voip`) |
-| `APNS_ALLOWED_FILEPROVIDER_TOPICS` | ≥ 1 APNs topic | — | Comma-separated `*.pushkit.fileprovider` topics (e.g. `ch.fynncloud.app.pushkit.fileprovider`) |
-| `APNS_ALLOW_SANDBOX` | No | `true` | Allow `environment: "sandbox"` dispatches for Xcode debug builds |
-| `FCM_SERVICE_ACCOUNT_PATH` | 1 of 3 for FCM | — | Path to Firebase Service Account JSON (alternatives: `FCM_SERVICE_ACCOUNT_JSON` or `FCM_SERVICE_ACCOUNT_BASE64`) |
-| `FCM_ALLOWED_TARGETS` | For FCM | — | Comma-separated Android package IDs (e.g. `ch.fynncloud.talk`) |
-| `RELAY_SHARED_SECRET` | No | — | Require `Authorization: Bearer <secret>` on `POST /v1/push` and `/v1/push/batch` |
-| `TRUST_PROXY_HEADERS` | No | `false` | Honor `X-Forwarded-For` / `X-Real-IP` for per-IP rate limiting behind a reverse proxy |
-| `RATE_LIMIT_IP_PER_MINUTE` | No | `600` | Max requests per minute per hashed IP (`0` disables) |
-| `RATE_LIMIT_TOKEN_PER_MINUTE` | No | `120` | Max dispatches per minute per hashed device token (`0` disables) |
-| `RELAY_MAX_BATCH_SIZE` | No | `100` | Max items accepted by `POST /v1/push/batch` (`1`–`500`) |
-| `METRICS_BEARER_TOKEN` | No | — | Bearer token enabling Prometheus exposition at `GET /metrics` |
-| `ADMIN_PASSWORD` | No | — | Enables the in-memory metrics UI at `GET /admin` (min **12 characters**); also authorizes `/metrics` |
-| `ADMIN_COOKIE_SECURE` | No | `true` | Set `false` only for local HTTP development |
+| :--- | :---: | :--- | :--- |
+| `APNS_TEAM_ID` | **Required (APNs)** | — | 10-character Apple Developer Team ID. |
+| `APNS_KEY_ID` | **Required (APNs)** | — | 10-character APNs `.p8` Key ID. |
+| `APNS_PRIVATE_KEY_PATH` | **Required (APNs)*** | — | Path to your `.p8` key file. *Alternatively supply `APNS_PRIVATE_KEY` (inline PEM) or `APNS_PRIVATE_KEY_BASE64`.* |
+| `APNS_ALLOWED_TOPICS` | **At least 1 APNs topic** | — | Comma-separated bundle IDs for standard alerts and background pushes. |
+| `APNS_ALLOWED_VOIP_TOPICS` | **At least 1 APNs topic** | — | Comma-separated `*.voip` topics for incoming calls (e.g. `ch.fynncloud.talk.voip`). |
+| `APNS_ALLOWED_FILEPROVIDER_TOPICS` | **At least 1 APNs topic** | — | Comma-separated `*.pushkit.fileprovider` topics for Finder/Files sync wakeups. |
+| `APNS_ALLOW_SANDBOX` | Optional | `true` | Allow sandbox pushes for Xcode debug builds. |
 
-### PushRelay HTTP Endpoints & Monitoring
+#### Google FCM (Android)
 
-| Method & Path | Auth | Purpose |
+| Variable | Required | Default | Description |
+| :--- | :---: | :--- | :--- |
+| `FCM_SERVICE_ACCOUNT_PATH` | **Required (FCM)*** | — | Path to your Firebase Service Account JSON file. *Alternatively supply `FCM_SERVICE_ACCOUNT_JSON` or `FCM_SERVICE_ACCOUNT_BASE64`.* |
+| `FCM_ALLOWED_TARGETS` | **Required (FCM)** | — | Comma-separated Android package IDs allowed to receive pushes (e.g. `ch.fynncloud.talk`). |
+
+#### Security, Rate Limits & Monitoring
+
+| Variable | Required | Default | Description |
+| :--- | :---: | :--- | :--- |
+| `RELAY_SHARED_SECRET` | Optional | — | Require `Authorization: Bearer <secret>` on push dispatch endpoints (pair with `PUSH_GATEWAY_SECRETS` on FynnCloud Server). |
+| `TRUST_PROXY_HEADERS` | Optional | `false` | Trust `X-Forwarded-For` / `X-Real-IP` for per-IP rate limiting behind a reverse proxy. |
+| `RATE_LIMIT_IP_PER_MINUTE` | Optional | `600` | Max requests per minute per client IP (`0` disables). |
+| `RATE_LIMIT_TOKEN_PER_MINUTE` | Optional | `120` | Max pushes per minute per device token (`0` disables). |
+| `RELAY_MAX_BATCH_SIZE` | Optional | `100` | Maximum notifications accepted per batch request (`1`–`500`). |
+| `METRICS_BEARER_TOKEN` | Optional | — | Bearer token enabling Prometheus metrics at `GET /metrics`. |
+| `ADMIN_PASSWORD` | Optional | — | Enables the web metrics dashboard at `GET /admin` (minimum **12 characters**); also authorizes `/metrics`. |
+| `ADMIN_COOKIE_SECURE` | Optional | `true` | Set `false` only for local HTTP development without TLS. |
+
+### PushRelay Health & Monitoring Endpoints
+
+| Endpoint | Authentication | Purpose |
 | :--- | :--- | :--- |
-| `GET /health` | None | Returns enabled transports (`apns`, `fcm`) and PushRelay version |
-| `GET /v1/info` | None | Protocol version, batch size limit, and byte limits |
-| `POST /v1/push` | Optional `RELAY_SHARED_SECRET` | Dispatch a single push (`apns`, `apns-voip`, `apns-fileprovider`, `fcm`) |
-| `POST /v1/push/batch` | Optional `RELAY_SHARED_SECRET` | Batch dispatch (`{"messages": [...]}`) |
-| `GET /metrics` | `METRICS_BEARER_TOKEN` or `ADMIN_PASSWORD` | Prometheus text exposition (`404` when neither is configured) |
-| `GET /admin`, `/admin/metrics`, `/admin/metrics.json` | `ADMIN_PASSWORD` / session cookie | In-memory metrics dashboard & JSON snapshot (`404` unless `ADMIN_PASSWORD` is set) |
+| `GET /health` | None | Reports enabled transports (`apns`, `fcm`) and PushRelay version |
+| `GET /v1/info` | None | Reports protocol version, batch limits, and payload size limits |
+| `GET /metrics` | `METRICS_BEARER_TOKEN` or `ADMIN_PASSWORD` | Prometheus metrics (`404` unless configured) |
+| `GET /admin` | `ADMIN_PASSWORD` | Live in-memory metrics dashboard (`404` unless `ADMIN_PASSWORD` is set) |
 
-When Apple/FCM rejects a dead token (`Unregistered`, `BadDeviceToken`, `DeviceTokenNotForTopic`, `ExpiredToken`), PushRelay responds with HTTP `410` (`"unregistered": true`), and FynnCloud Server automatically prunes that device row from `push_devices`.
+Whenever Apple or Google reports an invalid or unregistered device token, PushRelay notifies FynnCloud Server and the stale device is automatically pruned.

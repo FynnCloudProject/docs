@@ -1,29 +1,29 @@
 ---
 title: Kubernetes (Helm)
-description: Deploy FynnCloud on Kubernetes using the official Helm chart (v0.5.1) with CloudNativePG, Redis, S3, Gateway API, and LiveKit SFU.
+description: Deploy FynnCloud on Kubernetes using the official Helm chart (v0.5.1) with CloudNativePG, Redis, S3, Gateway API, and optional LiveKit calling.
 ---
 
-The official FynnCloud Helm chart (`charts/fynncloud`, **v0.5.1**) in [`FynnCloud-Infrastructure`](https://github.com/FynnCloudProject/FynnCloud-Infrastructure) deploys the FynnCloud API server, SvelteKit web frontend, Redis, optional CloudNativePG PostgreSQL cluster, Gateway API (`Gateway` + `HTTPRoute`) or Ingress routing, S3 object storage, semantic embeddings, and a `hostNetwork` **LiveKit WebRTC SFU**.
+The official FynnCloud Helm chart (`charts/fynncloud`, **v0.5.1**) in [`FynnCloud-Infrastructure`](https://github.com/FynnCloudProject/FynnCloud-Infrastructure) deploys FynnCloud Server, the web frontend, Redis, an optional CloudNativePG PostgreSQL cluster, Gateway API (`Gateway` + `HTTPRoute`) routing, S3 object storage, semantic search embeddings, and an optional **LiveKit** server for group audio/video calls.
 
 ## Prerequisites
 
 - Kubernetes `1.26+` and Helm `3.12+`
-- **CloudNativePG operator** installed in the cluster (if using `cnpg.enabled: true`) or an external PostgreSQL 16+ database with the `pgvector` extension (`cnpg.enabled: false`)
+- **CloudNativePG operator** installed in the cluster (if using `cnpg.enabled: true`) or an external PostgreSQL 16+ database with `pgvector` (`cnpg.enabled: false`)
 - **Gateway API CRDs + controller** (Envoy Gateway, Cilium, Istio, NGINX Gateway Fabric, or Traefik) — recommended over legacy `Ingress`
 - Pre-created Kubernetes Secrets for production JWT, encryption key, and object storage credentials
 
 :::caution[Important caveats in chart v0.5.1]
 Review these three items in `charts/fynncloud` v0.5.1 before running `helm install`:
-1. **`s3.enabled` defaults to `true` with sample values:** `values.yaml` ships with `s3.enabled: true` and placeholder Hetzner Object Storage values. **Always** set `s3.enabled: false` (to use PVC local storage) or override all `s3.*` credentials in your own `values-prod.yaml`.
-2. **Prefer Gateway API (`httpRoute.enabled: true`) over `ingress.enabled: true`:** In v0.5.1, `templates/ingress.yaml` contains a field typo (`server:` instead of `backend:`) on path rules, which fails Kubernetes schema validation if `ingress.enabled: true`. Use `httpRoute` or patch `templates/ingress.yaml` before enabling Ingress.
-3. **External PostgreSQL hostname suffix:** In v0.5.1, `templates/server-deployment.yaml` appends `.fynncloud.svc.cluster.local` to `externalPostgresql.host`. If your external database runs outside the `fynncloud` namespace (e.g. AWS RDS or Cloud SQL), pass `DATABASE_URL` directly via `server.extraEnv` or patch the template until fixed upstream.
+1. **`s3.enabled` defaults to `true` with sample values:** `values.yaml` ships with `s3.enabled: true` and placeholder credentials. **Always** set `s3.enabled: false` (to use PVC storage) or override all `s3.*` values in your own `values-prod.yaml`.
+2. **Use Gateway API (`httpRoute.enabled: true`) instead of `ingress.enabled: true`:** In v0.5.1, `templates/ingress.yaml` has a field typo (`server:` instead of `backend:`) on path rules that fails Kubernetes schema validation. Use `httpRoute` or patch the template before enabling Ingress.
+3. **External PostgreSQL hostname suffix:** In v0.5.1, `templates/server-deployment.yaml` appends `.fynncloud.svc.cluster.local` to `externalPostgresql.host`. If your database runs outside the `fynncloud` namespace (such as AWS RDS or Cloud SQL), pass `DATABASE_URL` directly via `server.extraEnv` or patch the template.
 :::
 
 ---
 
-## Pre-Creating Secrets
+## Pre-Creating Required Secrets
 
-Create a dedicated Secret for `server.existingSecret` containing both `jwt-secret` and `encryption-key` (each at least 32 bytes):
+Create a Kubernetes Secret for `server.existingSecret` containing both `jwt-secret` and `encryption-key` (each at least 32 bytes):
 
 ```bash
 kubectl create namespace fynncloud
@@ -147,22 +147,23 @@ helm upgrade --install fynncloud ./charts/fynncloud \
 
 ## Key Chart Values Reference (`v0.5.1`)
 
-| Value Path | Default | Notes |
-| :--- | :--- | :--- |
-| `cnpg.enabled` / `cnpg.instances` | `true` / `3` | Deploys a CloudNativePG `Cluster` |
-| `cnpg.storage.size` | `1Gi` | Increase for production databases |
-| `redis.enabled` / `redis.persistence.size` | `true` / `5Gi` | Runs Redis 7 Alpine with AOF persistence (`--appendonly yes`) |
-| `externalRedis.{host,port,url}` | `""` / `6379` / `""` | Used when `redis.enabled: false` |
-| `server.replicas` | `1` | Scaling above `1` replica across nodes requires shared storage: either S3 (`s3.enabled: true`, recommended) or a `ReadWriteMany` PVC (`server.storage.accessMode: ReadWriteMany`) |
-| `server.existingSecret` | `""` | Secret containing `jwt-secret` and `encryption-key` |
-| `server.migrate.enabled` | `true` | Runs `./FynnCloudServer migrate -y` as an ArgoCD-friendly Sync hook |
-| `server.storage.{enabled,size,accessMode}` | `true` / `5Gi` / `ReadWriteOnce` | PVC for filesystem storage; set `accessMode: ReadWriteMany` (NFS/CephFS/Longhorn/EFS) for multi-replica without S3, or `enabled: false` when using S3 |
-| `web.replicas` | `1` | SvelteKit frontend pods |
-| `gateway.enabled` / `httpRoute.enabled` | `false` / `false` | Gateway API routing: auto-routes `/api` → `server`, `/` → `web` (and `/livekit` when LiveKit is enabled) |
-| `autoscaling.{server,web}.enabled` | `false` | HorizontalPodAutoscaler (CPU / memory) |
-| `podDisruptionBudget.{server,web}.enabled` | `false` | Protects availability during node drains |
-| `networkPolicy.enabled` | `false` | Restricts pod-to-pod traffic inside the namespace |
-| `embeddings.{enabled,url,model,existingSecret}` | `false` / `""` / `jinaai/jina-clip-v2` | Wires OpenAI-compatible semantic search embeddings |
-| `livekit.enabled` / `livekit.hostNetwork` | `false` / `true` | Runs `livekit/livekit-server:v1.13.11` with `strategy: Recreate` and `terminationGracePeriodSeconds: 300` so media UDP/TCP bypasses K8s CNI SNAT |
+| Value Path | Required | Default | Description |
+| :--- | :---: | :--- | :--- |
+| `server.existingSecret` | **Required (Production)** | `""` | Secret containing `jwt-secret` and `encryption-key`. |
+| `server.env.APP_FRONTEND_URL` | **Required (Production)** | — | Public URL of your FynnCloud instance. |
+| `s3.*` | **Required if `s3.enabled: true`** | `enabled: true` *(placeholder values)* | Override bucket, endpoint, region, and keys—or set `s3.enabled: false` to use PVC storage. |
+| `httpRoute.*` | **Required for Gateway API** | `enabled: false` | Routes `/api` → `server`, `/` → `web` (and `/livekit` when LiveKit is enabled). |
+| `cnpg.enabled` / `cnpg.instances` | Optional | `true` / `3` | Deploys a CloudNativePG PostgreSQL cluster (`cnpg.storage.size` defaults to `1Gi`; increase for production). |
+| `redis.enabled` / `redis.persistence.size` | Optional | `true` / `5Gi` | Runs Redis 7 Alpine with AOF persistence. |
+| `externalRedis.{host,port,url}` | Conditional | `""` / `6379` / `""` | Required when `redis.enabled: false`. |
+| `server.replicas` | Optional | `1` | Running more than 1 replica across nodes requires shared storage: S3 (`s3.enabled: true`, recommended) or a `ReadWriteMany` PVC (`server.storage.accessMode: ReadWriteMany`). |
+| `server.migrate.enabled` | Optional | `true` | Runs database migrations automatically via a pre-upgrade/sync Job. |
+| `server.storage.{enabled,size,accessMode}` | Conditional | `true` / `5Gi` / `ReadWriteOnce` | PVC for local storage. Set `enabled: false` when using S3, or `accessMode: ReadWriteMany` for multi-replica without S3. |
+| `web.replicas` | Optional | `1` | Number of web frontend pods. |
+| `autoscaling.{server,web}.enabled` | Optional | `false` | HorizontalPodAutoscaler (CPU / memory). |
+| `podDisruptionBudget.{server,web}.enabled` | Optional | `false` | Protects availability during node drains. |
+| `networkPolicy.enabled` | Optional | `false` | Restricts pod-to-pod traffic inside the namespace. |
+| `embeddings.{enabled,url,model,existingSecret}` | Optional | `false` / `""` / `jinaai/jina-clip-v2` | Wires an OpenAI-compatible semantic search embeddings service. |
+| `livekit.enabled` / `livekit.hostNetwork` | Optional | `false` / `true` | Runs LiveKit with host networking and graceful call draining so media traffic bypasses cluster NAT. |
 
-For LiveKit firewall ports and TURN/TLS configuration, see [LiveKit WebRTC SFU & TURN](/admin/configuration/livekit-rtc/).
+For LiveKit firewall ports and setup details, see [Audio & Video Calls (LiveKit)](/admin/configuration/livekit-rtc/).

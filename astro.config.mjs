@@ -159,10 +159,10 @@ export default defineConfig({
                 items: [
                   { label: 'Environment & Settings Reference', slug: 'admin/configuration/environment' },
                   { label: 'Storage & S3', slug: 'admin/configuration/storage-and-s3' },
-                  { label: 'Redis Architecture', slug: 'admin/configuration/redis' },
+                  { label: 'Redis', slug: 'admin/configuration/redis' },
                   { label: 'Single Sign-On (OIDC, LDAP & Headers)', slug: 'admin/configuration/sso' },
                   { label: 'Document Server (EuroOffice & WOPI)', slug: 'admin/configuration/document-server' },
-                  { label: 'LiveKit WebRTC SFU & TURN', slug: 'admin/configuration/livekit-rtc' },
+                  { label: 'Audio & Video Calls (LiveKit)', slug: 'admin/configuration/livekit-rtc' },
                   { label: 'Push Notifications & PushRelay', slug: 'admin/configuration/push-relay' },
                   { label: 'AI, Embeddings & Mail', slug: 'admin/configuration/ai-and-mail' },
                 ],

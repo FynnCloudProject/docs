@@ -1,103 +1,101 @@
 ---
 title: Maintenance, Jobs & Monitoring
-description: Background scheduled jobs, Vapor Queues workers, CLI maintenance commands, live Admin Health Alerts, and subscription/user limits.
+description: Automated background maintenance tasks, CLI tools, Admin Health Alerts, health probes, and subscription limits.
 ---
 
-FynnCloud runs automated housekeeping tasks via **Vapor Queues** (backed by Redis) and exposes real-time diagnostics, health alerts, and manual job triggers to administrators.
+FynnCloud runs automated maintenance tasks in the background and surfaces configuration and health diagnostics directly in the Admin UI.
 
-## Scheduled Background Jobs (All 9 Jobs)
+## Automated Scheduled Tasks
 
-Administrators can inspect the last-run timestamp of scheduled jobs via **Administration → System / Jobs** (`GET /api/scheduled-jobs`) and manually trigger supported jobs on demand (`POST /api/scheduled-jobs/:id/trigger` or `/run`):
+You can view the last run time of scheduled tasks—and run supported tasks manually—in **Administration → System / Jobs**:
 
-| Job | Schedule | Purpose & Details |
+| Task | Schedule | What It Does |
 | :--- | :--- | :--- |
-| `SessionLastAccessFlushJob` | **Every 1 minute** | Flushes batched session `lastAccessedAt` updates from memory/Redis to PostgreSQL to avoid write amplification on every API request |
-| `LDAPDirectorySyncJob` | **Every 15 minutes** | Synchronizes LDAP user and group catalogs when LDAP + `ssoUserSync` / `ssoGroupImport` are enabled |
-| `UploadCleanupJob` | **Hourly (`:00`)** | Cleans up abandoned multipart upload sessions, temporary local chunks, and incomplete S3 multipart uploads older than 24 hours |
-| `QuotaRecalculationJob` | **Hourly (`:30`)** | Reconciles `users.current_storage_usage` by summing **both** `file_metadata` (**including trashed files**) and `file_versions` |
-| `ExpiredTokenCleanupJob` | **Daily (`01:00`)** | Purges expired OAuth codes, refresh tokens, share unlock tokens, and revoked session rows |
-| `TrashCleanupJob` | **Daily (`02:00`)** | Permanently deletes soft-deleted items older than `STORAGE_TRASH_RETENTION_DAYS` (default `30` days). **Automatically skips when AIO `backup.lock` is active.** |
-| `SyncLogPruneJob` | **Daily (`03:00`)** | Evicts stale device sync cursors inactive for **90 days**, then prunes `sync_logs` older than **365 days** that all remaining active devices have acknowledged |
-| `ActivityPruneJob` | **Daily (`03:30`)** | Purges `file_activities` audit rows older than **180 days** |
-| `AppNotificationPruneJob` | **Daily (`03:45`)** | Purges `app_notifications` dismissed or expired more than **30 days** ago |
+| **Session activity flush** | Every 1 minute | Persists buffered session activity timestamps to PostgreSQL without adding database writes on every request |
+| **LDAP directory sync** | Every 15 minutes | Synchronizes LDAP users and groups when LDAP user sync or group import is enabled |
+| **Abandoned upload cleanup** | Hourly (`:00`) | Removes incomplete multipart uploads and temporary chunks older than 24 hours (both local disk and S3) |
+| **Storage quota reconciliation** | Hourly (`:30`) | Recalculates user storage usage totals across active files, Trash items, and saved file versions |
+| **Expired token cleanup** | Daily (`01:00`) | Removes expired login codes, refresh tokens, share tokens, and revoked sessions |
+| **Trash cleanup** | Daily (`02:00`) | Permanently deletes items in Trash older than `STORAGE_TRASH_RETENTION_DAYS` (default `30` days). Skips automatically while an AIO backup is running. |
+| **Sync log pruning** | Daily (`03:00`) | Removes stale client sync cursors inactive for 90 days and prunes acknowledged sync history older than 365 days |
+| **Activity log pruning** | Daily (`03:30`) | Removes file activity audit records older than 180 days |
+| **Notification pruning** | Daily (`03:45`) | Removes dismissed or expired app notifications older than 30 days |
 
-## Event-Driven Queued Jobs (3 `AsyncJob` Workers)
+## Event-Driven Background Tasks
 
-| Queued Job | Triggered By | Purpose |
-| :--- | :--- | :--- |
-| `ProcessFileEmbeddingJob` | File upload, overwrite, or `reindex-files` | Extracts document text or image bytes and writes `pgvector` embeddings |
-| `GenerateThumbnailJob` | Image/media upload or `generate-thumbnails` | Renders preview thumbnails under `_system/thumbnails/` |
-| `SendEmailJob` | Share invites, password resets, admin test mail | Dispatches templated SMTP emails asynchronously with retries |
+These tasks run automatically in the background via Redis as users interact with FynnCloud:
+
+- **Semantic search indexing:** Extracts text or image features for uploaded/updated files when embeddings are enabled.
+- **Thumbnail generation:** Renders preview thumbnails for uploaded images and media.
+- **Email delivery:** Sends share invitations, password resets, and test emails asynchronously with automatic retries.
 
 ---
 
 ## Maintenance CLI Commands
 
-Run one-off maintenance commands directly against the `fynncloud-server` binary (e.g. `docker exec fynncloud-server ./FynnCloudServer <command>`):
+Run one-off maintenance commands directly on the `fynncloud-server` container (for example, `docker exec fynncloud-server ./FynnCloudServer <command>`):
 
 ```bash
-# Run pending Fluent database migrations non-interactively
+# Run pending database migrations non-interactively
 ./FynnCloudServer migrate -y
 
-# Re-enqueue semantic search embeddings for all eligible files
+# Re-index all eligible files for semantic search
 ./FynnCloudServer reindex-files
 
-# Generate missing preview thumbnails (pass --force to regenerate all existing thumbnails)
+# Generate missing preview thumbnails (add --force to regenerate all thumbnails)
 ./FynnCloudServer generate-thumbnails
 ./FynnCloudServer generate-thumbnails --force
 ```
 
 ---
 
-## Admin Health Alerts (`GET /api/alerts`)
+## Admin Health Alerts
 
-FynnCloud continuously evaluates runtime configuration and infrastructure health and surfaces actionable alerts in **Administration → Overview** (`GET /api/alerts`):
+FynnCloud continuously checks its runtime configuration and surfaces actionable alerts in **Administration → Overview**:
 
 ### Critical Alerts
 
-| Alert Key | Trigger Condition |
+| Condition | How to Resolve |
 | :--- | :--- |
-| `jwtSecretDefault` | `AUTH_JWT_SECRET` / `JWT_SECRET` is unset (ephemeral secret invalidates all logins on restart) |
-| `ldapDefaultPassword` | LDAP is enabled with a `Bind DN` configured but `SSO_LDAP_BIND_PASSWORD` is empty |
-| `s3CredentialsMissing` | `STORAGE_S3_BUCKET` is set but `STORAGE_AWS_ACCESS_KEY_ID` or `STORAGE_AWS_SECRET_ACCESS_KEY` is empty |
+| **Missing JWT secret** | Set a fixed `AUTH_JWT_SECRET` (32+ bytes) so users are not signed out on restart |
+| **LDAP Bind DN without password** | Set `SSO_LDAP_BIND_PASSWORD` in Admin Settings or environment variables |
+| **Missing S3 credentials** | Set both `STORAGE_AWS_ACCESS_KEY_ID` and `STORAGE_AWS_SECRET_ACCESS_KEY` when `STORAGE_S3_BUCKET` is configured |
 
 ### Warning Alerts
 
-| Alert Key | Scope | Trigger Condition |
-| :--- | :--- | :--- |
-| `redisUnreachable` | All | Redis `PING` failed (sessions, rate limiting, Pub/Sub, and job tracking degraded) |
-| `oidcMisconfigured` | All | OIDC enabled but `ssoOidcIssuerUrl` or `ssoOidcClientId` is empty |
-| `ldapMisconfigured` | All | LDAP enabled but `ssoLdapHost` or `ssoLdapBaseDn` is empty |
-| `aiMisconfigured` | All | `aiEnabled=true` but `aiApiUrl` is empty (or points to `openai.com` with empty `aiApiKey`) |
-| `embeddingsMisconfigured` | All | `aiEmbeddingEnabled=true` but `aiEmbeddingUrl` is empty |
-| `livekitMisconfigured` | All | `livekitUrl` is set but `livekitApiKey` or `livekitApiSecret` is empty (calls fall back to P2P) |
-| `sqliteInProduction` | Production | Server is running on SQLite instead of PostgreSQL |
-| `corsAllowAll` | Production | `SERVER_CORS_ALLOWED_ORIGINS` resolved to empty/wildcard |
-| `httpNotHttps` | Production | Incoming request lacks HTTPS scheme (`X-Forwarded-Proto: https`) |
-| `rateLimitDisabled` | Production | `RATE_LIMIT_ENABLED=false` |
-| `frontendUrlLocalhost` | Production | `APP_FRONTEND_URL` still contains `localhost` |
-| `subscriptionInGracePeriod` | All | Installed subscription expired and is within its **7-day grace period** |
-| `userLimitReached` | All | Total user count has reached the free-tier limit (**10 users**) or the active subscription's user ceiling |
+| Condition | Scope | What to Check |
+| :--- | :---: | :--- |
+| **Redis unreachable** | All | Verify Redis is running and `REDIS_URL` is correct (sessions, rate limiting, and jobs degrade without Redis) |
+| **OIDC incomplete** | All | Set both `SSO_OIDC_ISSUER_URL` and `SSO_OIDC_CLIENT_ID` |
+| **LDAP incomplete** | All | Set both `SSO_LDAP_HOST` and `SSO_LDAP_BASE_DN` |
+| **AI assistant incomplete** | All | Set `AI_API_URL` (and `AI_API_KEY` when using OpenAI) |
+| **Embeddings incomplete** | All | Set `AI_EMBEDDING_URL` or disable semantic embeddings |
+| **LiveKit incomplete** | All | Set both `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` (calls fall back to peer-to-peer until configured) |
+| **SQLite in production** | Production | Configure `DATABASE_URL` with PostgreSQL for production reliability and semantic search |
+| **Wildcard / empty CORS** | Production | Restrict `SERVER_CORS_ALLOWED_ORIGINS` to your trusted domain(s) |
+| **HTTP instead of HTTPS** | Production | Serve FynnCloud over HTTPS and forward `X-Forwarded-Proto: https` from your reverse proxy |
+| **Rate limiting disabled** | Production | Re-enable `RATE_LIMIT_ENABLED=true` |
+| **`APP_FRONTEND_URL` set to `localhost`** | Production | Update `APP_FRONTEND_URL` to your public HTTPS domain |
+| **Subscription in grace period** | All | Renew your expired subscription within the 7-day grace period |
+| **User limit reached** | All | Upgrade or install a subscription key to allow more than the current user cap |
 
-### Informational Alerts
+### Informational Notices
 
-| Alert Key | Scope | Trigger Condition |
-| :--- | :--- | :--- |
-| `legacySocketProxy` | All | App orchestration uses `DOCKER_SOCKET_PROXY_URL` instead of `fynncloud-aio` |
-| `openRegistrationInProduction` | Production | `ACCESS_REGISTRATION_ENABLED=true` allows open public self-registration |
-| `instanceNameDefault` | All | `brandingAppName` is still `"FynnCloud"` |
+- **Legacy Docker socket proxy in use:** Shown if third-party apps use `DOCKER_SOCKET_PROXY_URL` instead of FynnCloud AIO.
+- **Public self-registration enabled in production:** Shown when `ACCESS_REGISTRATION_ENABLED=true` in production.
+- **Default instance name:** Shown while your instance name is still `"FynnCloud"`.
 
 ---
 
-## Health Endpoints & Metrics
+## Health Checks, Diagnostics & Logging
 
-- **`GET /health`** — Unauthenticated liveness probe (`200 OK`) used by Docker healthchecks, load balancers, and Kubernetes probes.
-- **`GET /api/admin/overview`** *(admin)* — Returns live counts and byte totals (`totalUsers`, `adminUsers`, `totalGroups`, `totalStorageBytes`, `activeFiles`, `activeFolders`, `trashFiles`, `trashBytes`, `fileVersions`, `fileVersionBytes`, `activeShareLinks`, `internalShares`).
-- **`GET /api/admin/system/diagnostics` & `/bundle`** *(admin, AIO only)* — Generates redacted AIO host diagnostics and a downloadable support bundle (secrets stripped automatically).
-- **Structured logs:** Set `LOG_FORMAT=json` on `fynncloud-server` for log aggregators (Loki, Datadog, Vector, Elastic).
+- **Liveness probe (`GET /health`):** Unauthenticated endpoint returning `200 OK`—suitable for Docker healthchecks, load balancers, Kubernetes probes, and uptime monitors.
+- **Overview metrics:** Live user, group, file, Trash, version, and share totals are visible in **Administration → Overview**.
+- **Support bundle (AIO):** Download a redacted host diagnostics bundle (with secrets stripped automatically) from **Administration → System**.
+- **Structured JSON logs:** Set `LOG_FORMAT=json` on `fynncloud-server` when shipping logs to Loki, Datadog, Vector, or Elasticsearch.
 
-## Free Tier & Subscription Lifecycle
+## Free Tier & Subscriptions
 
-- **Free Tier:** Self-hosted FynnCloud supports up to **10 user accounts** with full functionality out of the box—no license key required.
-- **Subscriptions:** Install a signed subscription key via **Administration → Subscription** (or `SUBSCRIPTION_KEY` / `APP_LICENSE_KEY`) to raise the maximum user limit.
-- **7-Day Grace Period:** When a paid subscription expires, FynnCloud enters a **7-day grace period** (`subscriptionInGracePeriod` warning alert) so administrators can renew without immediately disrupting existing users.
+- **Free Tier:** Self-hosted FynnCloud includes all features for up to **10 user accounts** with no license key required.
+- **Paid Subscriptions:** Enter a signed subscription key in **Administration → Subscription** (or set `SUBSCRIPTION_KEY`) to raise the user limit.
+- **7-Day Grace Period:** If a subscription expires, FynnCloud provides a **7-day grace period** (with an admin warning alert) so you can renew without disrupting active users.

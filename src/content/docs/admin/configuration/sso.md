@@ -1,127 +1,209 @@
 ---
 title: Single Sign-On (OIDC, LDAP & Headers)
-description: Configure OpenID Connect (Keycloak, Authentik, Entra ID), Active Directory / OpenLDAP, or Trusted Header SSO with group mapping and directory sync.
+description: Configure OpenID Connect (Keycloak, Authentik, Entra ID), Active Directory / OpenLDAP, or Trusted Reverse-Proxy Headers with group sync.
 ---
 
-FynnCloud supports three enterprise Single Sign-On mechanisms that can be configured live in **Administration → Settings → SSO** (including encrypted `.secret` storage in PostgreSQL via `SecretBox`) or locked declaratively via environment variables (and `<KEY>_FILE`):
+FynnCloud supports three enterprise Single Sign-On (SSO) methods:
 
-1. **OpenID Connect (OIDC)** — Authorization Code flow with PKCE for Keycloak, Authentik, Microsoft Entra ID, Okta, Authelia, Zitadel, and Google Workspace.
-2. **LDAP / Active Directory** — Direct directory bind with optional StartTLS, strict TLS certificate validation, and periodic user/group catalog sync.
-3. **Trusted Reverse-Proxy Headers** — Forward-auth integration (Authelia, Authentik Proxy, Pomerium, Cloudflare Access) protected by a shared proxy secret.
+1. **OpenID Connect (OIDC)** — Works with Keycloak, Authentik, Microsoft Entra ID, Okta, Authelia, Zitadel, and Google Workspace.
+2. **LDAP / Active Directory** — Direct directory authentication with TLS and periodic user/group sync.
+3. **Trusted Reverse-Proxy Headers** — Forward-auth integration (Authelia, Authentik Proxy, Pomerium, Cloudflare Access) verified with a shared proxy secret.
 
-:::note[Secrets are NOT environment-only]
-`SSO_OIDC_CLIENT_SECRET`, `SSO_LDAP_BIND_PASSWORD`, and `SSO_HEADER_SECRET` are standard `.secret` `AppSettings`. You can save them securely through the Admin UI (they are encrypted with `SecretBox` AES-256-GCM at rest in PostgreSQL) **or** lock them with environment variables / `<KEY>_FILE` secret files. Editing any SSO setting automatically publishes `settings:invalidate` over Redis so **all server replicas hot-reload `SSOProviderRegistry`** without a restart.
+:::note[Admin UI vs. Environment Variables]
+All SSO settings—including secrets (`SSO_OIDC_CLIENT_SECRET`, `SSO_LDAP_BIND_PASSWORD`, and `SSO_HEADER_SECRET`)—can be configured live in **Administration → Settings → SSO**, where secrets are stored encrypted at rest and changes apply immediately across all server replicas without a restart.
+
+If you prefer declarative configuration, set the environment variables (or `<KEY>_FILE` secret files) below. Any setting defined via environment variable takes precedence and becomes read-only in the Admin UI.
 :::
 
 ---
 
 ## OpenID Connect (OIDC)
 
-### Callback URLs to Register in Your IdP
+### Callback URL to Register in Your Identity Provider
 
-Register the following redirect URI(s) in your OIDC client (Keycloak, Authentik, Entra ID, etc.):
-
-```text
-https://<your-fynncloud-domain>/api/auth/sso/oidc/<providerKey>/callback
-```
-
-With the default `ssoOidcProviderKey: "main"`:
+Register this redirect URI in your OIDC client (Keycloak, Authentik, Entra ID, etc.):
 
 ```text
-https://cloud.example.com/api/auth/sso/oidc/main/callback
+https://<your-fynncloud-domain>/api/auth/oidc/<providerKey>/callback
 ```
 
-Native macOS/iOS clients (`FynnCloud-Apple`, `FynnCloudTalk-Apple`) complete browser OIDC against FynnCloud Server and then hand off to their own OAuth PKCE redirect (`fynncloud://auth`, `fynncloud-talk://auth`), so your IdP only needs FynnCloud Server's callback URL above.
+With the default provider key (`main`), the URL is:
 
-### OIDC Settings Reference
+```text
+https://cloud.example.com/api/auth/oidc/main/callback
+```
 
-| Setting Key | Env Variable | Default | Description |
-| :--- | :--- | :--- | :--- |
-| `ssoOidcEnabled` | `SSO_OIDC_ENABLED` | `false` | Enable OIDC sign-in button on the login screen |
-| `ssoOidcProviderKey` | `SSO_OIDC_PROVIDER_KEY` | `"main"` | URL slug in `/api/auth/sso/oidc/<key>/callback` |
-| `ssoOidcDisplayName` | `SSO_OIDC_DISPLAY_NAME` | `"Single Sign-On"` | Button label on login page |
-| `ssoOidcIssuerUrl` | `SSO_OIDC_ISSUER_URL` | `""` | Base issuer URL serving `/.well-known/openid-configuration` |
-| `ssoOidcClientId` | `SSO_OIDC_CLIENT_ID` | `""` | OAuth client ID |
-| `ssoOidcClientSecret` | `SSO_OIDC_CLIENT_SECRET` | `""` *(secret)* | OAuth client secret (encrypted in DB or via env/`_FILE`) |
-| `ssoOidcScopes` | `SSO_OIDC_SCOPES` | `"openid email profile"` | Space-separated OIDC scopes |
-| `ssoOidcGroupsClaim` | `SSO_OIDC_GROUPS_CLAIM` | `"groups"` | ID token / UserInfo claim array containing group names |
+The base domain comes from your **`APP_FRONTEND_URL`** setting. Native macOS and iOS clients sign in through the browser against FynnCloud Server and then return to the app automatically, so your identity provider only needs the single callback URL above.
+
+### Environment Variables
+
+| Environment Variable | Aliases | Required | Default | Description |
+| :--- | :--- | :---: | :--- | :--- |
+| `SSO_OIDC_ENABLED` | `OIDC_ENABLED` | **Required** | `false` | Set `true` to show the OIDC sign-in button on the login screen. |
+| `SSO_OIDC_ISSUER_URL` | `OIDC_ISSUER_URL` | **Required** | `""` | Base issuer URL serving `/.well-known/openid-configuration` (must use `https://` in production). |
+| `SSO_OIDC_CLIENT_ID` | `OIDC_CLIENT_ID` | **Required** | `""` | OAuth client ID from your identity provider. |
+| `SSO_OIDC_CLIENT_SECRET` | `OIDC_CLIENT_SECRET` | **Required*** | `""` | OAuth client secret *(secret)*. Required for confidential clients (recommended for Keycloak, Authentik, Entra ID); optional only for public PKCE-only clients. |
+| `SSO_OIDC_PROVIDER_KEY` | `OIDC_PROVIDER_KEY` | Optional | `"main"` | URL-safe slug used in `/api/auth/oidc/<providerKey>/callback`. |
+| `SSO_OIDC_DISPLAY_NAME` | `OIDC_DISPLAY_NAME` | Optional | `"Single Sign-On"` | Label displayed on the login button. |
+| `SSO_OIDC_SCOPES` | `OIDC_SCOPES` | Optional | `"openid email profile"` | Space-separated OIDC scopes to request. |
+| `SSO_OIDC_GROUPS_CLAIM` | `OIDC_GROUPS_CLAIM` | Optional | `"groups"` | ID token claim containing the user's group names. |
+
+### Minimal OIDC Example
+
+```dotenv
+# Required
+SSO_OIDC_ENABLED=true
+SSO_OIDC_ISSUER_URL=https://auth.example.com/realms/company
+SSO_OIDC_CLIENT_ID=fynncloud
+SSO_OIDC_CLIENT_SECRET=your-oidc-client-secret
+
+# Optional
+SSO_OIDC_DISPLAY_NAME=Sign in with Company SSO
+SSO_OIDC_GROUPS_CLAIM=groups
+```
 
 ---
 
 ## LDAP / Active Directory
 
-FynnCloud's LDAP client enforces **strict TLS certificate verification (`LDAP_OPT_X_TLS_DEMAND`)**, **TLS 1.2+**, referrals disabled, a **10-second** request timeout, and a **5,000-entry** search ceiling per query.
+FynnCloud connects directly to your LDAP or Active Directory server over TLS 1.2+ with strict certificate verification, referrals disabled, and a 10-second request timeout.
 
-### LDAP Settings Reference
+### Environment Variables
 
-| Setting Key | Env Variable | Default | Description |
-| :--- | :--- | :--- | :--- |
-| `ssoLdapEnabled` | `SSO_LDAP_ENABLED` | `false` | Enable LDAP authentication |
-| `ssoLdapHost` | `SSO_LDAP_HOST` | `"localhost"` | Directory server hostname (must match TLS cert CN/SAN) |
-| `ssoLdapPort` | `SSO_LDAP_PORT` | `nil` *(auto)* | Auto-selects **`636`** when `ssoLdapUseSsl=true`, **`389`** when `false` |
-| `ssoLdapUseSsl` | `SSO_LDAP_USE_SSL` | `true` | Connect over LDAPS (`ldaps://`). Set `false` + boot env `LDAP_STARTTLS=true` to use StartTLS on port `389` |
-| `ssoLdapBaseDn` | `SSO_LDAP_BASE_DN` | `""` | Base DN for user searches (e.g. `ou=users,dc=example,dc=com`) |
-| `ssoLdapBindDn` | `SSO_LDAP_BIND_DN` | `""` | Service account DN used to search users/groups |
-| `ssoLdapBindPassword` | `SSO_LDAP_BIND_PASSWORD` | `""` *(secret)* | Service account bind password |
-| `ssoLdapUserFilter` | `SSO_LDAP_USER_FILTER` | `"(uid={username})"` | Search filter (`(sAMAccountName={username})` for Active Directory) |
-| `ssoLdapGroupBaseDn` | `SSO_LDAP_GROUP_BASE_DN` | `""` | Optional base DN for group searches (falls back to `ssoLdapBaseDn`) |
-| `ssoLdapGroupFilter` | `SSO_LDAP_GROUP_FILTER` | `""` | Optional custom LDAP group filter |
-| `ssoLdapTrustEmail` | `SSO_LDAP_TRUST_EMAIL` | `false` | Allow matching an existing non-admin local account by LDAP `mail` attribute |
-| `ssoLdapUuidAttribute` | `SSO_LDAP_UUID_ATTRIBUTE` | `"auto"` | Immutable subject identifier attribute (see below) |
+| Environment Variable | Aliases | Required | Default | Description |
+| :--- | :--- | :---: | :--- | :--- |
+| `SSO_LDAP_ENABLED` | `LDAP_ENABLED` | **Required** | `false` | Set `true` to enable LDAP authentication. |
+| `SSO_LDAP_HOST` | `LDAP_HOST` | **Required** | `"localhost"` | Directory server hostname (must match the server's TLS certificate). |
+| `SSO_LDAP_BASE_DN` | `LDAP_BASE_DN` | **Required** | `""` | Base DN for user searches (e.g. `ou=users,dc=example,dc=com`). |
+| `SSO_LDAP_BIND_DN` | `LDAP_BIND_DN` | Conditional | `""` | Service account DN used to look up users and groups. Required for Active Directory and any directory that disallows anonymous search. |
+| `SSO_LDAP_BIND_PASSWORD` | `LDAP_BIND_PASSWORD`, `LDAP_PASSWORD` | Conditional | `""` | Service account password *(secret)*. **Required whenever `SSO_LDAP_BIND_DN` is set.** |
+| `SSO_LDAP_USE_SSL` | `LDAP_USE_SSL` | Optional | `true` | Connect over LDAPS (`ldaps://`). Set `false` to use plain LDAP or StartTLS. |
+| `SSO_LDAP_PORT` | `LDAP_PORT` | Optional | Auto (`636` / `389`) | Automatically uses `636` when SSL is enabled and `389` otherwise. |
+| `LDAP_STARTTLS` *(boot-only)* | — | Optional | `false` | Boot-time environment variable (requires restart). Upgrades a port `389` connection with StartTLS when `SSO_LDAP_USE_SSL=false`. |
+| `SSO_LDAP_USER_FILTER` | `LDAP_USER_FILTER` | Optional | `"(uid={username})"` | User lookup filter. For Active Directory, use `(sAMAccountName={username})`. |
+| `SSO_LDAP_GROUP_BASE_DN` | `LDAP_GROUP_BASE_DN` | Optional | `""` | Separate base DN for group searches (falls back to `SSO_LDAP_BASE_DN`). |
+| `SSO_LDAP_GROUP_FILTER` | `LDAP_GROUP_FILTER` | Optional | `""` | Custom group search filter using `{userDN}` and `{username}` (overrides reading `memberOf`). |
+| `SSO_LDAP_TRUST_EMAIL` | `LDAP_TRUST_EMAIL` | Optional | `false` | Allow linking an existing non-admin local account when its email matches the LDAP `mail` attribute. |
+| `SSO_LDAP_UUID_ATTRIBUTE` | `LDAP_UUID_ATTRIBUTE` | Optional | `"auto"` | Immutable unique ID attribute used to track users across renames (see below). |
 
-### Immutable LDAP UUID Resolution
+### Minimal LDAP Example (Active Directory)
 
-When `ssoLdapUuidAttribute` is `"auto"` (default), FynnCloud probes the user entry in order:
+```dotenv
+# Required
+SSO_LDAP_ENABLED=true
+SSO_LDAP_HOST=ad.example.com
+SSO_LDAP_BASE_DN=ou=users,dc=example,dc=com
+SSO_LDAP_BIND_DN=cn=fynncloud-svc,ou=service-accounts,dc=example,dc=com
+SSO_LDAP_BIND_PASSWORD=your-service-account-password
+
+# Optional (recommended for Active Directory)
+SSO_LDAP_USER_FILTER=(sAMAccountName={username})
+```
+
+### Unique User ID Resolution
+
+When `SSO_LDAP_UUID_ATTRIBUTE` is set to `"auto"` (the default), FynnCloud looks for a permanent directory ID in this order:
 
 ```text
 objectguid → entryuuid → ipauniqueid → nsuniqueid → guid
 ```
 
-If **none** of those attributes exist on the LDAP entry, authentication is **rejected with `401 Unauthorized`** rather than silently falling back to a mutable DN. Only if you explicitly configure `SSO_LDAP_UUID_ATTRIBUTE=dn` will FynnCloud accept the entry's Distinguished Name as the subject ID.
+If none of these attributes exist on the user's directory entry, sign-in is rejected rather than falling back to a mutable Distinguished Name. Only set `SSO_LDAP_UUID_ATTRIBUTE=dn` if your directory has no unique ID attribute and you accept using the DN as the user identifier.
 
-### Periodic LDAP Directory Sync
+### Automatic Directory Sync
 
-When `ssoUserSync` or `ssoGroupImport` is enabled alongside LDAP, `LDAPDirectorySyncJob` runs automatically **every 15 minutes** (and can be triggered on demand via `POST /api/sso/sync-groups` and `POST /api/sso/sync-users` or from the Admin UI).
+When `SSO_USER_SYNC` or `SSO_GROUP_IMPORT` is enabled with LDAP, FynnCloud automatically synchronizes users and groups **every 15 minutes**. You can also trigger an immediate sync from **Administration → Settings → SSO**.
 
 ---
 
 ## Trusted Reverse-Proxy Headers
 
-Authenticate users via headers injected by an authenticating reverse proxy (such as Authelia, Authentik ForwardAuth, or Pomerium):
+Trusted Header SSO lets an authenticating reverse proxy (such as **Authelia**, **Authentik ForwardAuth**, **Pomerium**, or **Cloudflare Access**) handle login and pass the signed-in user's identity to FynnCloud via HTTP headers.
 
-| Setting Key | Env Variable | Default | Description |
-| :--- | :--- | :--- | :--- |
-| `ssoHeaderEnabled` | `SSO_HEADER_ENABLED` | `false` | Enable Trusted Header authentication |
-| `ssoHeaderEmail` | `SSO_HEADER_EMAIL` | `""` | Header carrying user email (e.g. `Remote-Email`) |
-| `ssoHeaderName` | `SSO_HEADER_NAME` | `""` | Header carrying display name (e.g. `Remote-Name`) |
-| `ssoHeaderGroups` | `SSO_HEADER_GROUPS` | `""` | Header carrying comma-separated groups (e.g. `Remote-Groups`) |
-| `ssoHeaderRole` | `SSO_HEADER_ROLE` | `""` | Optional header mapped to `trusted_header_role` |
-| `ssoHeaderSecret` | `SSO_HEADER_SECRET` | `""` *(secret)* | Shared secret header validated on every request to prevent header spoofing |
+### Environment Variables
+
+All three **Required** settings must be configured or Trusted Header authentication will refuse every request (fail closed).
+
+| Environment Variable | Aliases | Required | Default | Description |
+| :--- | :--- | :---: | :--- | :--- |
+| `SSO_HEADER_ENABLED` | `TRUSTED_HEADER_ENABLED` | **Required** | `false` | Set `true` to enable Trusted Header authentication. |
+| `SSO_HEADER_EMAIL` | `TRUSTED_EMAIL_HEADER` | **Required** | `""` | Name of the HTTP header carrying the user's email address (e.g. `Remote-Email`). |
+| `SSO_HEADER_SECRET` | `TRUSTED_HEADER_SECRET`, `AUTH_TRUSTED_HEADER_SECRET` | **Required** | `""` | Shared secret *(secret)* that your proxy **must** send on every request in the **`X-Auth-Secret`** (or **`X-Proxy-Secret`**) HTTP header. Authentication fails closed if unset. |
+| `SSO_HEADER_NAME` | `TRUSTED_NAME_HEADER` | Optional | `""` | Name of the HTTP header carrying the user's display name (e.g. `Remote-Name`). |
+| `SSO_HEADER_GROUPS` | `TRUSTED_GROUPS_HEADER` | Optional | `""` | Name of the HTTP header carrying comma-separated group names (e.g. `Remote-Groups`). Combine with [Group Sync](#provisioning-account-linking--group-sync) below. |
+| `SSO_HEADER_ROLE` | `TRUSTED_ROLE_HEADER` | Optional | `""` | Name of the HTTP header carrying the user's role (e.g. `Remote-Role`). Sending `admin` (case-insensitive) grants Administrators membership; any other value (or omitting the header) revokes role-granted admin access, while never demoting the last remaining admin. |
+| `SERVER_TRUSTED_PROXIES` *(boot-only)* | `TRUSTED_PROXIES` | Recommended | `""` | Boot-time environment variable (requires restart). Comma-separated IPs/CIDRs of your reverse proxy so rate limiting and audit logs record real client IPs. |
+
+### Minimal Trusted Header Example
+
+**1. FynnCloud environment variables (or configure the `SSO_HEADER_*` fields in Admin Settings):**
+
+```dotenv
+# Required — all three must be set
+SSO_HEADER_ENABLED=true
+SSO_HEADER_EMAIL=Remote-Email
+SSO_HEADER_SECRET=replace-with-a-long-random-secret
+
+# Optional — map additional user profile, group, and role headers
+SSO_HEADER_NAME=Remote-Name
+SSO_HEADER_GROUPS=Remote-Groups
+SSO_HEADER_ROLE=Remote-Role
+
+# Recommended (boot-time) — trust forwarded client IPs from your proxy
+SERVER_TRUSTED_PROXIES=127.0.0.1/32,172.16.0.0/12
+```
+
+**2. Reverse proxy headers sent to FynnCloud:**
+
+Your authenticating proxy must strip any incoming identity or secret headers from external clients and inject its own verified headers, including **`X-Auth-Secret`** (matching `SSO_HEADER_SECRET`).
+
+Example Nginx `location` snippet (assuming forward auth sets `$auth_email`, `$auth_name`, `$auth_groups`):
+
+```nginx
+# Strip any client-supplied values and inject verified headers
+proxy_set_header X-Auth-Secret "replace-with-a-long-random-secret";
+proxy_set_header Remote-Email  $auth_email;
+proxy_set_header Remote-Name   $auth_name;
+proxy_set_header Remote-Groups $auth_groups;
+```
+
+Example Caddy `reverse_proxy` snippet:
+
+```text
+reverse_proxy 127.0.0.1:11000 {
+    header_up X-Auth-Secret "replace-with-a-long-random-secret"
+    # Forward verified headers populated by your forward_auth directive
+    header_up Remote-Email  {http.request.header.Remote-Email}
+    header_up Remote-Name   {http.request.header.Remote-Name}
+    header_up Remote-Groups {http.request.header.Remote-Groups}
+}
+```
 
 :::caution[Security requirements for Trusted Headers]
-Always configure **`SSO_HEADER_SECRET`** **and** restrict **`SERVER_TRUSTED_PROXIES`** to your authenticating proxy's IP/CIDR. FynnCloud also rejects requests containing duplicate identity headers to prevent header-smuggling attacks.
+- **Always use a strong random `SSO_HEADER_SECRET`** (e.g. `openssl rand -base64 32`) and send it in `X-Auth-Secret` (or `X-Proxy-Secret`). FynnCloud refuses trusted-header authentication if this secret is empty.
+- **Strip untrusted client headers at the proxy** so external users cannot spoof `Remote-Email`, `Remote-Groups`, `Remote-Role`, or `X-Auth-Secret`.
+- **Do not expose FynnCloud Server directly** on a public port that bypasses your authenticating proxy.
+- FynnCloud automatically rejects requests containing duplicate values for any configured identity or secret header.
 :::
 
 ---
 
-## Provisioning, Account Linking & Group Reconciliation
+## Provisioning, Account Linking & Group Sync
 
-### Shared SSO Settings
+These optional settings apply across OIDC, LDAP, and Trusted Headers (except `SSO_USER_SYNC`, which applies to LDAP):
 
-| Setting Key | Env Variable | Default | Behavior |
-| :--- | :--- | :--- | :--- |
-| `ssoAutoProvision` | `SSO_AUTO_PROVISION` | `true` | Automatically create a new FynnCloud user on first SSO sign-in (subject to instance user limit). Set `false` to allow only pre-existing accounts. |
-| `ssoUserSync` | `SSO_USER_SYNC` | `false` | Enable periodic LDAP user catalog synchronization |
-| `ssoGroupImport` | `SSO_GROUP_IMPORT` | `false` | Automatically create local FynnCloud groups for incoming IdP groups |
-| `ssoGroupAutoMatch` | `SSO_GROUP_AUTO_MATCH` | `false` | Automatically match incoming external group names to existing local FynnCloud groups |
-| `ssoGroupPrefix` | `SSO_GROUP_PREFIX` | `""` | Prefix **prepended** to local FynnCloud group names created or reconciled by `ssoGroupImport` and LDAP group catalog sync (`localName = groupPrefix + externalName`, e.g. `LDAP: ` imports `engineering` as `LDAP: engineering`). Does **not** filter external groups. |
-| `ssoGroupMap` | `SSO_GROUP_MAP` | `""` | Explicit mapping rules using **`external->localKey`** syntax, separated by `;` or newlines (e.g. `cn-admins->administrators;engineering->dev-team`) |
+| Environment Variable | Required | Default | Description |
+| :--- | :---: | :--- | :--- |
+| `SSO_AUTO_PROVISION` | Optional | `true` | Automatically create a FynnCloud account on a user's first SSO sign-in (up to your user limit). Set `false` to allow only pre-existing accounts. |
+| `SSO_USER_SYNC` | Optional | `false` | Periodically synchronize the LDAP user catalog into FynnCloud (every 15 minutes). |
+| `SSO_GROUP_IMPORT` | Optional | `false` | Automatically create local FynnCloud groups matching incoming IdP group names and keep memberships in sync. |
+| `SSO_GROUP_AUTO_MATCH` | Optional | `false` | Automatically assign users to existing non-admin, non-system local groups whose name matches an incoming IdP group. |
+| `SSO_GROUP_PREFIX` | Optional | `""` | Prefix prepended to imported group names (e.g. `LDAP: ` imports `engineering` as `LDAP: engineering`). Does not filter groups. |
+| `SSO_GROUP_MAP` | Optional | `""` | Explicit mapping rules in `external->local` format, separated by `;` or newlines (e.g. `cn-admins->administrators;engineering->dev-team`). Required to grant administrator access via groups. |
 
-### Important Edge Cases & Safety Invariants
+### Built-In Safety Guarantees
 
-Understanding these guarantees prevents surprises during enterprise rollouts:
-
-1. **Username and email are NEVER overwritten on IdP rename:** On subsequent logins, `SSOService.syncProfile` updates **only `displayName`** from the identity provider. It intentionally preserves the user's FynnCloud `username` and `email` so WebDAV URLs, share references, and audit logs remain stable even if someone changes names or email aliases in your directory.
-2. **Administrator email auto-linking is strictly refused (`403`):** Even when `ssoLdapTrustEmail=true` or OIDC returns a verified email matching an existing local administrator account, FynnCloud refuses to auto-link a local admin account by email to prevent privilege-escalation attacks via IdP account creation. Link admin identities explicitly or assign admin privileges via mapped SSO groups.
-3. **`ssoGroupAutoMatch` filtering rules:** Auto-matching compares incoming group names only against existing **non-admin, non-system** local groups (`isAdmin == false` and `systemKey == nil`). It **never** auto-grants the `Administrators` group by name collision (use explicit `ssoGroupMap` if you intentionally want to map an external group to `administrators`), and it **does** match custom storage-tier groups so quota tiers work seamlessly with SSO groups.
-4. **Per-provider group reconciliation:** Each SSO link tracks which group memberships it manages, so removing a user from a group in Keycloak/LDAP removes them from that mapped group in FynnCloud on next login without wiping manually assigned local groups.
+- **Usernames and emails stay stable after renames:** On subsequent logins, FynnCloud updates only the user's **display name** from your identity provider. Usernames and email addresses are intentionally preserved so WebDAV URLs, shares, and audit history never break.
+- **Local administrator accounts are never auto-linked by email:** Even if an identity provider returns a verified email matching an existing local administrator, FynnCloud refuses to auto-link them to prevent privilege escalation. Link admin accounts explicitly or assign admin privileges through `SSO_GROUP_MAP`.
+- **Auto-matching never elevates to Administrators:** `SSO_GROUP_AUTO_MATCH` only matches standard local groups (including custom storage-tier groups), never built-in system or administrator groups. Use `SSO_GROUP_MAP` to explicitly grant admin access.
+- **Manual group memberships are preserved:** FynnCloud tracks which SSO provider granted each group membership. Removing a user from an IdP group removes only that provider's membership on the next sign-in, leaving manually assigned local groups untouched.

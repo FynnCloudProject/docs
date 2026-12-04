@@ -9,13 +9,13 @@ const guides = [
   {
     category: 'Admin · Identity',
     title: 'Configure Keycloak (OIDC) or LDAP SSO',
-    description: 'Connect your identity provider with automatic per-provider group reconciliation and desktop PKCE.',
+    description: 'Connect OIDC, LDAP/Active Directory, or trusted reverse-proxy headers with automatic group sync.',
     href: '/admin/configuration/sso/',
   },
   {
     category: 'Admin · Storage',
-    title: 'Configure S3 Object Storage & Redis',
-    description: 'Connect AWS S3, R2, or MinIO and understand Redis quota holds and Pub/Sub invalidation.',
+    title: 'Configure S3 Object Storage & Versioning',
+    description: 'Connect AWS S3, Cloudflare R2, or MinIO and configure file versioning, trash retention, and storage tiers.',
     href: '/admin/configuration/storage-and-s3/',
   },
   {
@@ -51,7 +51,7 @@ const ecosystem = [
   },
   {
     name: 'releases.fynncloud.ch',
-    label: 'P-256 signed AIO release feeds',
+    label: 'Signed AIO release feeds',
     href: '/admin/operations/upgrades-and-backups/',
   },
   {

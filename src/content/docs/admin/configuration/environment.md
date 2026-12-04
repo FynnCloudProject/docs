@@ -1,19 +1,24 @@
 ---
 title: Environment & Settings Reference
-description: Complete reference for every FynnCloud Server boot-time environment variable, Docker secret (<KEY>_FILE) support, and all 73 dynamic AppSettings.
+description: Complete reference of required and optional FynnCloud Server environment variables, secret files, and dynamic Admin Settings.
 ---
 
-FynnCloud Server divides configuration into two layers:
+FynnCloud Server has two layers of configuration:
 
-1. **Boot-Time Environment Variables** — Infrastructure, cryptography, database, storage, proxy trust, push overrides, and orchestrator plumbing read at process startup. Changing these requires restarting `fynncloud-server`.
-2. **Dynamic Application Settings (73 `AppSettings`)** — Operational settings editable live from **Administration → Settings** (stored in PostgreSQL `app_settings` and cached in memory with Redis Pub/Sub invalidation). **Environment Lock Rule:** If you set a dynamic setting's environment variable (or `<KEY>_FILE`), the environment value takes precedence and locks that setting read-only in the Admin UI until removed.
+1. **Boot-Time Environment Variables** — Core infrastructure, encryption keys, database, storage, reverse-proxy trust, and push overrides read when the server starts. Changing these requires restarting `fynncloud-server`.
+2. **Dynamic Admin Settings** — Feature settings (branding, SSO, document editing, LiveKit, AI, mail, rate limits, storage policies) that can be edited live in **Administration → Settings** without a restart. Changes apply immediately across all server replicas, and sensitive values are stored encrypted at rest.
 
-## Secret File Support (`<KEY>_FILE`)
+:::note[Environment variables override the Admin UI]
+If you set the environment variable (or `<KEY>_FILE`) for any dynamic setting, that value takes precedence and locks the field read-only in **Administration → Settings** until the variable is removed.
 
-Every `ServerConfig` boot variable and every dynamic `AppSettings` variable resolved via `Environment.first(matching:)` automatically supports Docker/Kubernetes mounted secret files by appending **`_FILE`**:
+For developers interested in how settings caching and encryption work internally, see [SettingsService Architecture](/developer/backend/settings-service/).
+:::
+
+## Docker & Kubernetes Secret Files (`<KEY>_FILE`)
+
+Every boot-time variable and dynamic setting supports reading its value from a mounted secret file by appending **`_FILE`** to the variable name (trailing whitespace/newlines are trimmed automatically):
 
 ```dotenv
-# Reads the secret value from /run/secrets/jwt_secret (trimmed of trailing newlines)
 AUTH_JWT_SECRET_FILE=/run/secrets/jwt_secret
 SECURITY_ENCRYPTION_KEY_FILE=/run/secrets/encryption_key
 DATABASE_URL_FILE=/run/secrets/database_url
@@ -25,200 +30,234 @@ If both `<KEY>` and `<KEY>_FILE` are set, the direct environment variable wins.
 
 ## Boot-Time Environment Variables
 
-### Core, Security & Cryptography
+### Core, Security & Licensing
 
-| Canonical Variable | Aliases | Default | Required | Description |
-| :--- | :--- | :--- | :---: | :--- |
-| `SECURITY_ENCRYPTION_KEY` | `APP_ENCRYPTION_KEY`, `ENCRYPTION_KEY` | — | **Always** | Master symmetric key (`SecretBox`, AES-256-GCM) for encrypting 2FA TOTP seeds and `.secret` `app_settings` at rest. **Must be ≥ 32 bytes in release/production** or startup aborts. Generate with `openssl rand -base64 32`. |
-| `ENCRYPTION_PREVIOUS_KEYS` | — | *(empty)* | No | Comma-separated previous encryption keys for zero-downtime key rotation. `SecretBox` decrypts existing `v2.` ciphertexts with old keys while encrypting new writes with `SECURITY_ENCRYPTION_KEY`. |
-| `AUTH_JWT_SECRET` | `JWT_SECRET` | Ephemeral random (dev only) | **Prod** | HS256 signing key for user, app, upload, and share JWTs. **Must be ≥ 32 bytes in release/production** or startup aborts. |
-| `SUBSCRIPTION_KEY` | `APP_LICENSE_KEY` | *(unset)* | No | Signed FynnCloud Enterprise/Pro subscription key (lifts the default 10-user free tier limit). Can also be installed via Admin UI. |
-| `COOKIE_SECURE` | — | `true` (prod) / `false` (dev) | No | Force `Secure` flag on auth cookies (`true` / `false`). |
-| `COOKIE_DOMAIN` | — | *(unset)* | No | Optional `Domain` attribute for auth cookies. |
+| Environment Variable | Aliases | Required | Default | Description |
+| :--- | :--- | :---: | :--- | :--- |
+| `SECURITY_ENCRYPTION_KEY` | `APP_ENCRYPTION_KEY`, `ENCRYPTION_KEY` | **Required (Always)** | — | Master encryption key protecting 2FA secrets and encrypted Admin Settings at rest. **Must be at least 32 bytes in production** or startup aborts. Generate with `openssl rand -base64 32`. Keep this backed up permanently. |
+| `AUTH_JWT_SECRET` | `JWT_SECRET` | **Required (Production)** | Random *(dev only)* | Signing secret for login, app, upload, and share tokens. **Must be at least 32 bytes in production** or startup aborts. Generate with `openssl rand -base64 48`. |
+| `ENCRYPTION_PREVIOUS_KEYS` | — | Optional | `""` | Comma-separated previous encryption keys for zero-downtime rotation of `SECURITY_ENCRYPTION_KEY`. See [Rotating Encryption Keys](/admin/operations/upgrades-and-backups/). |
+| `SUBSCRIPTION_KEY` | `APP_LICENSE_KEY` | Optional | *(unset)* | Signed subscription key lifting the 10-user free limit. Can also be entered in **Administration → Subscription**. |
+| `COOKIE_SECURE` | — | Optional | `true` *(prod)* / `false` *(dev)* | Override the `Secure` attribute on session cookies (`true` / `false`). |
+| `COOKIE_DOMAIN` | — | Optional | *(unset)* | Optional `Domain` attribute for session cookies. |
 
-### Networking, Proxies & CORS
+### Networking, Proxies & Upload Limits
 
-| Canonical Variable | Aliases | Default | Description |
-| :--- | :--- | :--- | :--- |
-| `APP_FRONTEND_URL` | `SERVER_FRONTEND_URL`, `FRONTEND_URL` | `https://localhost` | Public browser origin of your FynnCloud instance (used for CORS default, share links, OIDC callbacks, and email links). |
-| `SERVER_CORS_ALLOWED_ORIGINS` | `CORS_ALLOWED_ORIGINS` | `APP_FRONTEND_URL` | Comma-separated origins allowed by `ScopedCORSMiddleware`. |
-| `SERVER_TRUSTED_PROXIES` | `TRUSTED_PROXIES` | *(empty)* | Comma-separated reverse-proxy IPs/CIDRs (e.g. `127.0.0.1/32,172.16.0.0/12`). Only requests whose TCP peer matches may honor `X-Forwarded-For` / `X-Real-IP`. |
-| `TRUST_CLOUDFLARE_HEADERS` | — | `false` | When `true` and the connecting peer matches `SERVER_TRUSTED_PROXIES`, honors `CF-Connecting-IP` and `True-Client-IP`. |
-| `STORAGE_MAX_CHUNK_SIZE` | `MAX_CHUNK_SIZE` | `100mb` | Maximum size per multipart upload chunk. |
-| `MAX_BODY_SIZE` | `SERVER_MAX_BODY_SIZE`, `STORAGE_MAX_BODY_SIZE` | `STORAGE_MAX_CHUNK_SIZE` (`100mb`) | Global Vapor request body cap. |
+| Environment Variable | Aliases | Required | Default | Description |
+| :--- | :--- | :---: | :--- | :--- |
+| `APP_FRONTEND_URL` | `SERVER_FRONTEND_URL`, `FRONTEND_URL` | **Required (Production)** | `https://localhost` | Public URL of your FynnCloud instance (used for share links, OIDC callbacks, email links, and default CORS origin). |
+| `SERVER_TRUSTED_PROXIES` | `TRUSTED_PROXIES` | **Required behind a proxy** | `""` | Comma-separated reverse-proxy IPs/CIDRs (e.g. `127.0.0.1/32,172.16.0.0/12`). Only proxies matching this list may set `X-Forwarded-For` / `X-Real-IP`. |
+| `SERVER_CORS_ALLOWED_ORIGINS` | `CORS_ALLOWED_ORIGINS` | Optional | `APP_FRONTEND_URL` | Comma-separated browser origins allowed to call the API. |
+| `TRUST_CLOUDFLARE_HEADERS` | — | Optional | `false` | Set `true` (alongside `SERVER_TRUSTED_PROXIES`) to read client IPs from `CF-Connecting-IP` and `True-Client-IP`. |
+| `STORAGE_MAX_CHUNK_SIZE` | `MAX_CHUNK_SIZE` | Optional | `100mb` | Maximum size per multipart upload chunk. Keep at least `5mb` when using S3. |
+| `MAX_BODY_SIZE` | `SERVER_MAX_BODY_SIZE`, `STORAGE_MAX_BODY_SIZE` | Optional | `STORAGE_MAX_CHUNK_SIZE` (`100mb`) | Global maximum HTTP request body size. |
 
 ### Database & Redis
 
-| Canonical Variable | Aliases | Default | Description |
-| :--- | :--- | :--- | :--- |
-| `DATABASE_URL` | — | *(unset)* | **PostgreSQL connection URL only** (`postgresql://user:pass@host:5432/db?sslmode=require`). Supports standard `libpq` `sslmode` values (`disable`, `prefer` [default], `require`, `verify-ca`, `verify-full`) with hardened TLS 1.2+ (ECDHE+AEAD, hybrid `X25519MLKEM768`). Does **not** accept `sqlite://`. |
-| `DATABASE_SQLITE_PATH` | `SQLITE_PATH` | `db.sqlite` | SQLite file path used when `DATABASE_URL` is unset (development / testing only; semantic search `pgvector` and multi-replica HA require PostgreSQL). |
-| `DATABASE_AUTO_MIGRATE` | `AUTO_MIGRATE` | `false` | Run Fluent migrations automatically at startup (`true` / `false`). Production Compose defaults this to `true`; Kubernetes runs a dedicated `migrate` Job instead. |
-| `REDIS_URL` | — | `redis://127.0.0.1:6379` | Redis connection URL (supports `redis://:password@host:6379` and `rediss://` TLS). |
+| Environment Variable | Aliases | Required | Default | Description |
+| :--- | :--- | :---: | :--- | :--- |
+| `DATABASE_URL` | — | **Required (Production)** | *(unset)* | PostgreSQL connection URL (e.g. `postgresql://user:pass@host:5432/db?sslmode=require`). Supports standard `sslmode` values (`disable`, `prefer` [default], `require`, `verify-ca`, `verify-full`) with TLS 1.2+. Does not accept `sqlite://`. |
+| `REDIS_URL` | — | **Required** | `redis://127.0.0.1:6379` | Redis connection URL. Supports passwords (`redis://:password@host:6379`) and TLS (`rediss://...`). |
+| `DATABASE_AUTO_MIGRATE` | `AUTO_MIGRATE` | Optional | `false` | Run pending database migrations automatically on startup (`true` / `false`). Docker Compose enables this; Kubernetes runs a dedicated migration Job instead. |
+| `DATABASE_SQLITE_PATH` | `SQLITE_PATH` | Optional | `db.sqlite` | Local SQLite path used only when `DATABASE_URL` is unset (development/testing only; semantic search and multi-replica HA require PostgreSQL). |
 
-### Storage (Local Disk vs S3)
+### Storage (Local Disk vs. S3)
 
-| Canonical Variable | Aliases | Default | Description |
-| :--- | :--- | :--- | :--- |
-| `STORAGE_PATH` | `LOCAL_STORAGE_PATH` | `<workdir>/Storage/` | Local filesystem root used when `STORAGE_S3_BUCKET` is empty. |
-| `STORAGE_S3_BUCKET` | `S3_BUCKET` | *(unset)* | Setting a non-empty bucket switches FynnCloud from local disk to S3-compatible storage. |
-| `STORAGE_AWS_ACCESS_KEY_ID` | `AWS_ACCESS_KEY_ID` | `""` | S3 access key ID. |
-| `STORAGE_AWS_SECRET_ACCESS_KEY` | `AWS_SECRET_ACCESS_KEY` | `""` | S3 secret access key. |
-| `STORAGE_AWS_REGION` | `AWS_REGION` | `us-east-1` | S3 region identifier. |
-| `STORAGE_AWS_ENDPOINT` | `AWS_ENDPOINT`, `S3_ENDPOINT` | `https://s3.amazonaws.com` | Custom S3-compatible endpoint URL (Cloudflare R2, MinIO, Hetzner, Backblaze B2). |
-| `STORAGE_S3_TIMEOUT` | `S3_TIMEOUT` | `900` | End-to-end timeout in seconds for a single S3 request (accommodates large streaming multipart chunks on slow uplinks). |
+See [Storage & S3](/admin/configuration/storage-and-s3/) for setup examples and bucket lifecycle recommendations.
 
-### App Orchestration, AIO & Internal Callbacks
+| Environment Variable | Aliases | Required | Default | Description |
+| :--- | :--- | :---: | :--- | :--- |
+| `STORAGE_PATH` | `LOCAL_STORAGE_PATH` | Optional *(Local)* | `<workdir>/Storage/` | Local disk directory for uploaded files when `STORAGE_S3_BUCKET` is empty (`/app/Storage/` in containers). |
+| `STORAGE_S3_BUCKET` | `S3_BUCKET` | **Required for S3** | *(unset)* | Bucket name. Setting a non-empty value switches FynnCloud from local disk to S3-compatible object storage. |
+| `STORAGE_AWS_ACCESS_KEY_ID` | `AWS_ACCESS_KEY_ID` | **Required for S3** | `""` | S3 access key ID. |
+| `STORAGE_AWS_SECRET_ACCESS_KEY` | `AWS_SECRET_ACCESS_KEY` | **Required for S3** | `""` | S3 secret access key. |
+| `STORAGE_AWS_ENDPOINT` | `AWS_ENDPOINT`, `S3_ENDPOINT` | **Required for non-AWS S3** | `https://s3.amazonaws.com` | Custom S3 endpoint URL (required for Cloudflare R2, MinIO, Hetzner, Backblaze B2, Wasabi, Scaleway). |
+| `STORAGE_AWS_REGION` | `AWS_REGION` | Optional | `us-east-1` | S3 region name (use `auto` for Cloudflare R2). |
+| `STORAGE_S3_TIMEOUT` | `S3_TIMEOUT` | Optional | `900` | Per-request timeout in seconds for streaming large chunks to S3. |
 
-| Variable | Aliases | Default | Description |
-| :--- | :--- | :--- | :--- |
-| `AIO_SOCKET_PATH` | — | *(unset)* | Path to AIO supervisor Unix socket (`/run/fynncloud-aio/aio.sock`). Also activates `BackupFreezeMiddleware` (`backup.lock` detection). |
-| `AIO_MANAGER_URL` | — | *(unset)* | Alternative HTTP base URL for AIO manager (used instead of Unix socket if set). |
-| `AIO_HMAC_SECRET` | — | *(unset)* | Shared HMAC-SHA256 secret for signing server → AIO control plane requests. |
-| `DOCKER_SOCKET_PROXY_URL` | — | *(unset)* | Legacy Docker socket proxy URL for standalone Compose app orchestration (ignored when AIO manages apps). |
-| `DOCKER_APPS_NETWORK` | `APP_DOCKER_NETWORK` | *(unset)* | Shared Docker network name for standalone Compose app containers. |
-| `DOCKER_APPS_SHARED_NETWORK` | — | `false` | Force legacy shared app network instead of per-app isolated networks. |
-| `APPS_ALLOWED_REGISTRIES` | — | *(unset)* | Comma-separated container registry allowlist for installed app images (e.g. `ghcr.io`). |
-| `FYNNCLOUD_INTERNAL_API_URL` | `INTERNAL_API_URL` | auto-detected | Internal HTTP URL injected into app containers so app backends can call FynnCloud Server directly without external hairpinning. |
-| `POSTGRES_HOST` / `POSTGRES_PORT` / `POSTGRES_DB` | — | `localhost` / `5432` / `fynncloud` | Host/port/DB used when provisioning isolated schemas/roles for apps declaring `database: postgres`. |
-| `POSTGRES_SSLMODE` / `POSTGRES_REQUIRE_SSL` | — | *(unset)* / `false` | TLS mode appended to provisioned app database connection strings. |
-| `DOCS_SERVER_INTERNAL_URL` | — | *(unset)* | Optional internal HTTP URL to EuroOffice (avoids NAT hairpinning when FynnCloud Server fetches document-server assets or callbacks). |
-| `LDAP_STARTTLS` | — | `false` | Upgrade plaintext port `389` LDAP connections with StartTLS when `SSO_LDAP_USE_SSL=false`. |
+### App Orchestration, AIO & Internal Overrides
+
+Most deployments do not need to set these manually—FynnCloud AIO configures them automatically.
+
+| Environment Variable | Aliases | Required | Default | Description |
+| :--- | :--- | :---: | :--- | :--- |
+| `AIO_SOCKET_PATH` | — | Managed by AIO | *(unset)* | Path to the AIO supervisor Unix socket (`/run/fynncloud-aio/aio.sock`). Also enables backup write-freeze detection. |
+| `AIO_MANAGER_URL` | — | Optional | *(unset)* | Alternative HTTP URL for the AIO manager instead of a Unix socket. |
+| `AIO_HMAC_SECRET` | — | Managed by AIO | *(unset)* | Shared secret authenticating server-to-AIO requests. |
+| `DOCKER_SOCKET_PROXY_URL` | `APP_DOCKER_SOCKET_PROXY_URL` | Optional | *(unset)* | Docker socket proxy URL for standalone Docker Compose app orchestration (ignored when AIO is active). |
+| `DOCKER_APPS_NETWORK` | `APP_DOCKER_NETWORK` | Optional | `fynncloud-apps-network` | Docker network name for standalone Compose app containers. |
+| `DOCKER_APPS_SHARED_NETWORK` | — | Optional | `true` | Keep standalone Compose apps on one shared network (`true`), or set `false` to create a separate network per app. |
+| `APPS_ALLOWED_REGISTRIES` | — | Optional | *(unset)* | Comma-separated container registry allowlist for installed app images (e.g. `ghcr.io`). |
+| `FYNNCLOUD_INTERNAL_API_URL` | `INTERNAL_API_URL` | Optional | Auto-detected | Internal HTTP URL given to installed app containers so they can call FynnCloud Server without external hairpinning. |
+| `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB` | — | Optional | `localhost`, `5432`, `fynncloud` | Fallback PostgreSQL coordinates when provisioning dedicated schemas for installed apps. |
+| `POSTGRES_SSLMODE`, `POSTGRES_REQUIRE_SSL` | — | Optional | *(unset)* / `false` | TLS mode appended to provisioned app database connection strings. |
+| `DOCS_SERVER_INTERNAL_URL` | — | Optional | *(unset)* | Internal HTTP URL to EuroOffice so FynnCloud Server avoids NAT hairpinning when downloading saved documents. |
+| `LDAP_STARTTLS` | — | Optional | `false` | Upgrade plain port `389` LDAP connections with StartTLS when `SSO_LDAP_USE_SSL=false`. |
 
 ### Push Notifications & Logging
 
-| Variable | Default | Description |
-| :--- | :--- | :--- |
-| `PUSH_CORE_GATEWAYS` | `https://push.fynncloud.ch/v1/push` | Comma-separated allowlisted PushRelay URLs for official core Apple/mobile clients. |
-| `PUSH_GATEWAY_OVERRIDES` | *(empty)* | Comma-separated `appId=https://relay.example.com/v1/push` map overriding a specific app's manifest push gateway (including `core=...`). |
-| `PUSH_GATEWAY_SECRETS` | *(empty)* | Comma-separated `https://relay.example.com/v1/push=<bearer-secret>` map sent as `Authorization: Bearer` to private PushRelay instances. |
-| `PUSH_ALLOW_UNIFIEDPUSH` | `false` | Allow clients to register arbitrary public `https://` UnifiedPush distributor endpoints. |
-| `PUSH_CORE_FILEPROVIDER_ENABLED` | `true` | Enable `apns-fileprovider` wakeups for official core Apple clients. |
-| `PUSH_CORE_VOIP_ENABLED` | `false` | Allow `apns-voip` registrations under the `core` app ID (Talk uses its own `talk` app ID with `notifications:send` + `rtc:rooms`). |
-| `MAIL_DRIVER` | `default` | Mail transport driver label (`default` SMTP or `log`). |
-| `LOG_FORMAT` | `text` | Set `json` for structured JSON log lines to stdout. |
-| `DISABLE_BANNER` / `NO_COLOR` | *(unset)* | Disable ASCII startup banner / ANSI colors. |
+Mobile push works out of the box with no configuration. See [Push Notifications & PushRelay](/admin/configuration/push-relay/) for details.
+
+| Environment Variable | Required | Default | Description |
+| :--- | :---: | :--- | :--- |
+| `PUSH_CORE_GATEWAYS` | Optional | `https://push.fynncloud.ch/v1/push` | Comma-separated allowlisted PushRelay URLs for official FynnCloud mobile apps. |
+| `PUSH_GATEWAY_OVERRIDES` | Optional | `""` | Comma-separated `appId=https://relay.example.com/v1/push` overrides redirecting specific apps (including `core=...`) to your own PushRelay. |
+| `PUSH_GATEWAY_SECRETS` | Optional | `""` | Comma-separated `https://relay.example.com/v1/push=<secret>` bearer tokens for private PushRelay instances. |
+| `PUSH_ALLOW_UNIFIEDPUSH` | Optional | `false` | Allow clients to register public `https://` UnifiedPush distributor endpoints. |
+| `PUSH_CORE_FILEPROVIDER_ENABLED` | Optional | `true` | Enable instant background sync wakeups for macOS Finder and the iOS Files app. |
+| `PUSH_CORE_VOIP_ENABLED` | Optional | `false` | Allow VoIP push registrations under the core app ID (Talk uses its own `talk` app ID automatically). |
+| `MAIL_DRIVER` | Optional | `default` | Mail transport label (`default` SMTP or `log`). |
+| `LOG_FORMAT` | Optional | `text` | Set `json` for structured JSON logs to stdout. |
+| `DISABLE_BANNER`, `NO_COLOR` | Optional | *(unset)* | Set to disable the startup banner or colored terminal output. |
 
 ---
 
-## Dynamic Application Settings (All 73 `AppSettings`)
+## Dynamic Admin Settings
 
-All 73 keys below can be changed live in **Administration → Settings** (or via `PATCH /api/settings`) unless locked by setting one of their corresponding environment variables (or `<KEY>_FILE`).
+All settings below can be edited live in **Administration → Settings** without restarting. Setting any variable here (or its `<KEY>_FILE` counterpart) locks that setting read-only in the Admin UI. Entries marked *(secret)* are stored encrypted at rest when configured via the Admin UI.
 
-Visibility levels:
-- **`public`** — Returned by `GET /api/settings/public` (unauthenticated, used by the login/branding UI).
-- **`internal`** — Returned only to authenticated administrators via `GET /api/settings`.
-- **`secret`** — Stored **AES-256-GCM encrypted** in `app_settings` via `SecretBox` (`v2.` prefix) and masked as `isSet: true` in admin read responses (never echoed back in plaintext).
+### Branding
 
-### 1. Branding (8 keys)
+All branding settings are **Optional**.
 
-| Canonical JSON Key | Environment Variables | Visibility | Default | Validation / Notes |
+| Environment Variable | Aliases | Required | Default | Description |
 | :--- | :--- | :---: | :--- | :--- |
-| `brandingAppName` | `BRANDING_APP_NAME`, `APP_NAME` | `public` | `"FynnCloud"` | Instance display name |
-| `brandingPrimaryColor` | `BRANDING_PRIMARY_COLOR`, `PRIMARY_COLOR` | `public` | `"#007bff"` | Tailwind color preset (`slate`..`rose`) or 3–8 digit hex |
-| `brandingShowLogoAndName` | `BRANDING_SHOW_LOGO_AND_NAME`, `SHOW_LOGO_AND_NAME` | `public` | `false` | Show instance name next to custom logo |
-| `brandingSvgColorMode` | `BRANDING_SVG_COLOR_MODE`, `SVG_COLOR_MODE` | `public` | `"monochrome"` | `original`, `monochrome`, or `tinted` |
-| `customLogoUpdatedAt` | `BRANDING_CUSTOM_LOGO_UPDATED_AT`, `CUSTOM_LOGO_UPDATED_AT` | `public` | `""` | Cache-buster timestamp (managed automatically on upload) |
-| `customLogoMimeType` | `BRANDING_CUSTOM_LOGO_MIME_TYPE`, `CUSTOM_LOGO_MIME_TYPE` | `public` | `""` | `image/png`, `image/jpeg`, `image/webp`, `image/svg+xml` |
-| `customIconUpdatedAt` | `BRANDING_CUSTOM_ICON_UPDATED_AT`, `CUSTOM_ICON_UPDATED_AT` | `public` | `""` | Cache-buster timestamp for custom favicon/icon |
-| `customIconMimeType` | `BRANDING_CUSTOM_ICON_MIME_TYPE`, `CUSTOM_ICON_MIME_TYPE` | `public` | `""` | `image/png`, `image/jpeg`, `image/webp`, `image/svg+xml` |
+| `BRANDING_APP_NAME` | `APP_NAME` | Optional | `"FynnCloud"` | Instance display name shown in titles and navigation. |
+| `BRANDING_PRIMARY_COLOR` | `PRIMARY_COLOR` | Optional | `"#007bff"` | Theme color preset (`slate`–`rose`) or 3–8 digit hex code. |
+| `BRANDING_SHOW_LOGO_AND_NAME` | `SHOW_LOGO_AND_NAME` | Optional | `false` | Display the instance name next to your custom logo. |
+| `BRANDING_SVG_COLOR_MODE` | `SVG_COLOR_MODE` | Optional | `"monochrome"` | How custom SVG logos adapt to light/dark themes (`original`, `monochrome`, or `tinted`). |
+| `BRANDING_CUSTOM_LOGO_UPDATED_AT` | `CUSTOM_LOGO_UPDATED_AT` | Optional | `""` | Cache-buster timestamp (managed automatically when uploading a logo in Admin Settings). |
+| `BRANDING_CUSTOM_LOGO_MIME_TYPE` | `CUSTOM_LOGO_MIME_TYPE` | Optional | `""` | Uploaded logo MIME type (`image/png`, `image/jpeg`, `image/webp`, `image/svg+xml`). |
+| `BRANDING_CUSTOM_ICON_UPDATED_AT` | `CUSTOM_ICON_UPDATED_AT` | Optional | `""` | Cache-buster timestamp for custom favicon/icon (managed automatically). |
+| `BRANDING_CUSTOM_ICON_MIME_TYPE` | `CUSTOM_ICON_MIME_TYPE` | Optional | `""` | Uploaded icon MIME type (`image/png`, `image/jpeg`, `image/webp`, `image/svg+xml`). |
 
-### 2. Document Editing (4 keys)
+### Document Editing
 
-| Canonical JSON Key | Environment Variables | Visibility | Default | Notes |
+See [Document Server (EuroOffice & WOPI)](/admin/configuration/document-server/). Leave `DOCS_SERVER_URL` empty to keep document editing disabled.
+
+| Environment Variable | Aliases | Required | Default | Description |
 | :--- | :--- | :---: | :--- | :--- |
-| `docsServerUrl` | `DOCS_SERVER_URL`, `DOCUMENT_SERVER_URL`, `EUROOFFICE_URL` | `public` | `""` | Empty disables browser document editing |
-| `docsProvider` | `DOCS_PROVIDER`, `OFFICE_PROVIDER` | `public` | `"eurooffice"` | `eurooffice` (native DocsAPI) or `wopi` |
-| `docsJwtSecret` | `DOCS_JWT_SECRET`, `EUROOFFICE_JWT_SECRET`, `DOCUMENT_SERVER_JWT_SECRET` | `secret` | `""` | Shared HS256 secret with EuroOffice |
-| `docsWopiPublicUrl` | `DOCS_WOPI_PUBLIC_URL`, `WOPI_PUBLIC_URL` | `internal` | `""` | Public FynnCloud Server base URL for WOPI callbacks |
+| `DOCS_SERVER_URL` | `DOCUMENT_SERVER_URL`, `EUROOFFICE_URL` | **Required to enable** | `""` | Public base URL of your EuroOffice or WOPI server. |
+| `DOCS_JWT_SECRET` | `EUROOFFICE_JWT_SECRET`, `DOCUMENT_SERVER_JWT_SECRET` | **Required for EuroOffice** | `""` | Shared JWT secret *(secret)* matching EuroOffice's `JWT_SECRET`. Save callbacks fail closed without it. Not used in WOPI mode. |
+| `DOCS_PROVIDER` | `OFFICE_PROVIDER` | Optional | `"eurooffice"` | Set `eurooffice` (default) or `wopi` (e.g. Collabora Online). |
+| `DOCS_WOPI_PUBLIC_URL` | `WOPI_PUBLIC_URL` | Optional | `APP_FRONTEND_URL` | Public FynnCloud URL the document server calls back to (only needed if different from `APP_FRONTEND_URL`). |
 
-### 3. Real-Time Media / LiveKit RTC (4 keys)
+### Audio & Video Calls (LiveKit)
 
-| Canonical JSON Key | Environment Variables | Visibility | Default | Notes |
+See [Audio & Video Calls (LiveKit)](/admin/configuration/livekit-rtc/). LiveKit is an optional media server for group calls, screen sharing, and reliable calling behind strict firewalls; leave `LIVEKIT_URL` empty to use direct peer-to-peer calling for 1:1 calls.
+
+| Environment Variable | Aliases | Required | Default | Description |
 | :--- | :--- | :---: | :--- | :--- |
-| `livekitUrl` | `LIVEKIT_URL`, `RTC_LIVEKIT_URL` | `internal` | `""` | Browser-facing WebSocket URL (`wss://...`); empty disables SFU mode |
-| `livekitInternalUrl` | `LIVEKIT_INTERNAL_URL`, `RTC_LIVEKIT_INTERNAL_URL` | `internal` | `""` | Optional internal HTTP URL for Twirp moderation (e.g. `http://fynncloud-livekit:7880`) |
-| `livekitApiKey` | `LIVEKIT_API_KEY`, `RTC_LIVEKIT_API_KEY` | `internal` | `""` | LiveKit API key (`iss` claim) |
-| `livekitApiSecret` | `LIVEKIT_API_SECRET`, `RTC_LIVEKIT_API_SECRET` | `secret` | `""` | LiveKit HS256 API secret |
+| `LIVEKIT_URL` | `RTC_LIVEKIT_URL` | **Required to enable** | `""` | Browser-facing WebSocket URL (`wss://...`). |
+| `LIVEKIT_API_KEY` | `RTC_LIVEKIT_API_KEY` | **Required to enable** | `""` | LiveKit API key. |
+| `LIVEKIT_API_SECRET` | `RTC_LIVEKIT_API_SECRET` | **Required to enable** | `""` | LiveKit API secret *(secret)*. |
+| `LIVEKIT_INTERNAL_URL` | `RTC_LIVEKIT_INTERNAL_URL` | Optional | `""` | Internal HTTP URL (e.g. `http://fynncloud-livekit:7880`) used by FynnCloud Server to avoid NAT hairpinning. |
 
-### 4. Access & Storage (3 keys)
+### Access & Storage Policies
 
-| Canonical JSON Key | Environment Variables | Visibility | Default | Range / Notes |
+All access and storage policy settings are **Optional**.
+
+| Environment Variable | Aliases | Required | Default | Description |
 | :--- | :--- | :---: | :--- | :--- |
-| `accessRegistrationEnabled` | `ACCESS_REGISTRATION_ENABLED`, `AUTH_REGISTRATION_ENABLED`, `REGISTRATION_ENABLED` | `public` | `false` | Allow public self-registration |
-| `storageTrashRetentionDays` | `STORAGE_TRASH_RETENTION_DAYS`, `TRASH_RETENTION_DAYS` | `internal` | `30` | Min `1` (no upper bound) |
-| `storageMaxFileVersions` | `STORAGE_MAX_FILE_VERSIONS`, `MAX_FILE_VERSIONS` | `internal` | `30` | Range `0..500`; `0` disables automatic version snapshots |
+| `ACCESS_REGISTRATION_ENABLED` | `AUTH_REGISTRATION_ENABLED`, `REGISTRATION_ENABLED` | Optional | `false` | Allow public self-registration on the sign-in page. |
+| `STORAGE_TRASH_RETENTION_DAYS` | `TRASH_RETENTION_DAYS` | Optional | `30` | Days deleted files stay in Trash before permanent removal (minimum `1`). |
+| `STORAGE_MAX_FILE_VERSIONS` | `MAX_FILE_VERSIONS` | Optional | `30` | Historical versions kept per file (`0`–`500`; `0` disables automatic versioning). |
 
-### 5. Single Sign-On — LDAP, OIDC, Trusted Headers & Sync (32 keys)
+### Single Sign-On (OIDC, LDAP, Trusted Headers & Group Sync)
 
-| Canonical JSON Key | Environment Variables | Visibility | Default |
-| :--- | :--- | :---: | :--- |
-| `ssoLdapEnabled` | `SSO_LDAP_ENABLED`, `LDAP_ENABLED` | `internal` | `false` |
-| `ssoLdapHost` | `SSO_LDAP_HOST`, `LDAP_HOST` | `internal` | `"localhost"` |
-| `ssoLdapPort` | `SSO_LDAP_PORT`, `LDAP_PORT` | `internal` | `nil` *(auto: `636` if SSL, `389` otherwise)* |
-| `ssoLdapUseSsl` | `SSO_LDAP_USE_SSL`, `LDAP_USE_SSL` | `internal` | `true` |
-| `ssoLdapBaseDn` | `SSO_LDAP_BASE_DN`, `LDAP_BASE_DN` | `internal` | `""` |
-| `ssoLdapBindDn` | `SSO_LDAP_BIND_DN`, `LDAP_BIND_DN` | `internal` | `""` |
-| `ssoLdapBindPassword` | `SSO_LDAP_BIND_PASSWORD`, `LDAP_BIND_PASSWORD`, `LDAP_PASSWORD` | `secret` | `""` |
-| `ssoLdapUserFilter` | `SSO_LDAP_USER_FILTER`, `LDAP_USER_FILTER` | `internal` | `"(uid={username})"` |
-| `ssoLdapGroupBaseDn` | `SSO_LDAP_GROUP_BASE_DN`, `LDAP_GROUP_BASE_DN` | `internal` | `""` |
-| `ssoLdapGroupFilter` | `SSO_LDAP_GROUP_FILTER`, `LDAP_GROUP_FILTER` | `internal` | `""` |
-| `ssoLdapTrustEmail` | `SSO_LDAP_TRUST_EMAIL`, `LDAP_TRUST_EMAIL` | `internal` | `false` |
-| `ssoLdapUuidAttribute` | `SSO_LDAP_UUID_ATTRIBUTE`, `LDAP_UUID_ATTRIBUTE` | `internal` | `"auto"` |
-| `ssoOidcEnabled` | `SSO_OIDC_ENABLED`, `OIDC_ENABLED` | `internal` | `false` |
-| `ssoOidcProviderKey` | `SSO_OIDC_PROVIDER_KEY`, `OIDC_PROVIDER_KEY` | `internal` | `"main"` |
-| `ssoOidcDisplayName` | `SSO_OIDC_DISPLAY_NAME`, `OIDC_DISPLAY_NAME` | `internal` | `"Single Sign-On"` |
-| `ssoOidcIssuerUrl` | `SSO_OIDC_ISSUER_URL`, `OIDC_ISSUER_URL` | `internal` | `""` |
-| `ssoOidcClientId` | `SSO_OIDC_CLIENT_ID`, `OIDC_CLIENT_ID` | `internal` | `""` |
-| `ssoOidcClientSecret` | `SSO_OIDC_CLIENT_SECRET`, `OIDC_CLIENT_SECRET` | `secret` | `""` |
-| `ssoOidcScopes` | `SSO_OIDC_SCOPES`, `OIDC_SCOPES` | `internal` | `"openid email profile"` |
-| `ssoOidcGroupsClaim` | `SSO_OIDC_GROUPS_CLAIM`, `OIDC_GROUPS_CLAIM` | `internal` | `"groups"` |
-| `ssoHeaderEnabled` | `SSO_HEADER_ENABLED`, `TRUSTED_HEADER_ENABLED` | `internal` | `false` |
-| `ssoHeaderEmail` | `SSO_HEADER_EMAIL`, `TRUSTED_EMAIL_HEADER` | `internal` | `""` |
-| `ssoHeaderName` | `SSO_HEADER_NAME`, `TRUSTED_NAME_HEADER` | `internal` | `""` |
-| `ssoHeaderGroups` | `SSO_HEADER_GROUPS`, `TRUSTED_GROUPS_HEADER` | `internal` | `""` |
-| `ssoHeaderRole` | `SSO_HEADER_ROLE`, `TRUSTED_ROLE_HEADER` | `internal` | `""` |
-| `ssoHeaderSecret` | `SSO_HEADER_SECRET`, `TRUSTED_HEADER_SECRET`, `AUTH_TRUSTED_HEADER_SECRET` | `secret` | `""` |
-| `ssoGroupImport` | `SSO_GROUP_IMPORT` | `internal` | `false` |
-| `ssoGroupAutoMatch` | `SSO_GROUP_AUTO_MATCH` | `internal` | `false` |
-| `ssoGroupPrefix` | `SSO_GROUP_PREFIX` | `internal` | `""` |
-| `ssoGroupMap` | `SSO_GROUP_MAP` | `internal` | `""` |
-| `ssoUserSync` | `SSO_USER_SYNC` | `internal` | `false` |
-| `ssoAutoProvision` | `SSO_AUTO_PROVISION` | `internal` | `true` |
+See [Single Sign-On (OIDC, LDAP & Headers)](/admin/configuration/sso/) for complete setup examples and reverse-proxy header requirements.
 
-### 6. AI Assistant & Vector Embeddings (10 keys)
+#### OIDC
 
-| Canonical JSON Key | Environment Variables | Visibility | Default | Range / Notes |
+| Environment Variable | Aliases | Required | Default | Description |
 | :--- | :--- | :---: | :--- | :--- |
-| `aiEnabled` | `AI_ENABLED` | `internal` | `true` | Enable Ask AI assistant (requires valid API URL/key) |
-| `aiApiUrl` | `AI_API_URL`, `AI_URL`, `OPENAI_BASE_URL` | `internal` | `"https://api.openai.com/v1/chat/completions"` | OpenAI-compatible chat endpoint |
-| `aiApiKey` | `AI_API_KEY`, `OPENAI_API_KEY` | `secret` | `""` | Bearer API key |
-| `aiModel` | `AI_MODEL` | `internal` | `"gpt-4o-mini"` | Chat completion model ID |
-| `aiMaxToolIterations` | `AI_MAX_TOOL_ITERATIONS` | `internal` | `12` | Range `1..50` |
-| `aiEmbeddingEnabled` | `AI_EMBEDDING_ENABLED`, `EMBEDDING_ENABLED` | `internal` | `true` | Enable `pgvector` semantic indexing |
-| `aiEmbeddingUrl` | `AI_EMBEDDING_URL`, `EMBEDDING_URL` | `internal` | `"http://localhost:8000"` | OpenAI-compatible embeddings endpoint |
-| `aiEmbeddingApiKey` | `AI_EMBEDDING_API_KEY`, `EMBEDDING_API_KEY` | `secret` | `""` | Optional Bearer key for embeddings |
-| `aiEmbeddingModel` | `AI_EMBEDDING_MODEL`, `EMBEDDING_MODEL` | `internal` | `"jinaai/jina-clip-v2"` | Multimodal/text embedding model |
-| `aiSemanticSearchThreshold` | `AI_SEMANTIC_SEARCH_THRESHOLD`, `SEMANTIC_SEARCH_THRESHOLD` | `internal` | `0.75` | Range `0.0..1.0` |
+| `SSO_OIDC_ENABLED` | `OIDC_ENABLED` | **Required for OIDC** | `false` | Enable OIDC sign-in. |
+| `SSO_OIDC_ISSUER_URL` | `OIDC_ISSUER_URL` | **Required for OIDC** | `""` | Identity provider issuer URL. |
+| `SSO_OIDC_CLIENT_ID` | `OIDC_CLIENT_ID` | **Required for OIDC** | `""` | OAuth client ID. |
+| `SSO_OIDC_CLIENT_SECRET` | `OIDC_CLIENT_SECRET` | **Required*** | `""` | OAuth client secret *(secret)*; required for confidential clients, optional for public PKCE clients. |
+| `SSO_OIDC_PROVIDER_KEY` | `OIDC_PROVIDER_KEY` | Optional | `"main"` | Callback URL slug (`/api/auth/oidc/<key>/callback`). |
+| `SSO_OIDC_DISPLAY_NAME` | `OIDC_DISPLAY_NAME` | Optional | `"Single Sign-On"` | Login button label. |
+| `SSO_OIDC_SCOPES` | `OIDC_SCOPES` | Optional | `"openid email profile"` | Space-separated OIDC scopes. |
+| `SSO_OIDC_GROUPS_CLAIM` | `OIDC_GROUPS_CLAIM` | Optional | `"groups"` | ID token claim containing group names. |
 
-### 7. Rate Limiting (5 keys)
+#### LDAP / Active Directory
 
-| Canonical JSON Key | Environment Variables | Visibility | Default | Range |
+| Environment Variable | Aliases | Required | Default | Description |
 | :--- | :--- | :---: | :--- | :--- |
-| `rateLimitEnabled` | `RATE_LIMIT_ENABLED` | `internal` | `true` | `true` / `false` |
-| `rateLimitAuth` | `RATE_LIMIT_AUTH` | `internal` | `10` req/min | `1..100000` |
-| `rateLimitShare` | `RATE_LIMIT_SHARE` | `internal` | `60` req/min | `1..100000` |
-| `rateLimitApi` | `RATE_LIMIT_API` | `internal` | `300` req/min | `1..100000` |
-| `rateLimitAi` | `RATE_LIMIT_AI`, `AI_RATE_LIMIT` | `internal` | `20` req/min | `1..1000` |
+| `SSO_LDAP_ENABLED` | `LDAP_ENABLED` | **Required for LDAP** | `false` | Enable LDAP sign-in. |
+| `SSO_LDAP_HOST` | `LDAP_HOST` | **Required for LDAP** | `"localhost"` | Directory hostname. |
+| `SSO_LDAP_BASE_DN` | `LDAP_BASE_DN` | **Required for LDAP** | `""` | Base DN for user lookups. |
+| `SSO_LDAP_BIND_DN` | `LDAP_BIND_DN` | Conditional | `""` | Service account DN (required unless anonymous search is allowed). |
+| `SSO_LDAP_BIND_PASSWORD` | `LDAP_BIND_PASSWORD`, `LDAP_PASSWORD` | Conditional | `""` | Service account password *(secret)*; **required when `SSO_LDAP_BIND_DN` is set**. |
+| `SSO_LDAP_PORT` | `LDAP_PORT` | Optional | Auto (`636` / `389`) | Directory port. |
+| `SSO_LDAP_USE_SSL` | `LDAP_USE_SSL` | Optional | `true` | Use LDAPS (`ldaps://`). |
+| `SSO_LDAP_USER_FILTER` | `LDAP_USER_FILTER` | Optional | `"(uid={username})"` | User search filter. |
+| `SSO_LDAP_GROUP_BASE_DN` | `LDAP_GROUP_BASE_DN` | Optional | `""` | Optional base DN for group searches. |
+| `SSO_LDAP_GROUP_FILTER` | `LDAP_GROUP_FILTER` | Optional | `""` | Optional custom group search filter. |
+| `SSO_LDAP_TRUST_EMAIL` | `LDAP_TRUST_EMAIL` | Optional | `false` | Allow linking existing non-admin local accounts by email. |
+| `SSO_LDAP_UUID_ATTRIBUTE` | `LDAP_UUID_ATTRIBUTE` | Optional | `"auto"` | Immutable subject ID attribute (`auto`, `objectguid`, `entryuuid`, etc.). |
 
-### 8. Mail / SMTP (7 keys)
+#### Trusted Reverse-Proxy Headers
 
-| Canonical JSON Key | Environment Variables | Visibility | Default | Range / Notes |
+| Environment Variable | Aliases | Required | Default | Description |
 | :--- | :--- | :---: | :--- | :--- |
-| `mailSmtpHost` | `MAIL_SMTP_HOST`, `SMTP_HOST` | `internal` | `""` | Empty returns `503` in prod, logs in dev |
-| `mailSmtpPort` | `MAIL_SMTP_PORT`, `SMTP_PORT` | `internal` | `587` | `1..65535` |
-| `mailSmtpUsername` | `MAIL_SMTP_USERNAME`, `SMTP_USERNAME` | `internal` | `""` | SMTP auth username |
-| `mailSmtpPassword` | `MAIL_SMTP_PASSWORD`, `SMTP_PASSWORD` | `secret` | `""` | SMTP auth password |
-| `mailSmtpEncryption` | `MAIL_SMTP_ENCRYPTION`, `SMTP_ENCRYPTION` | `internal` | `"starttls"` | `none`, `starttls`, or `ssl` |
-| `mailFromAddress` | `MAIL_FROM_ADDRESS` | `internal` | `""` | Sender email address |
-| `mailFromName` | `MAIL_FROM_NAME` | `internal` | `""` | Sender display name |
+| `SSO_HEADER_ENABLED` | `TRUSTED_HEADER_ENABLED` | **Required for Headers** | `false` | Enable Trusted Header authentication. |
+| `SSO_HEADER_EMAIL` | `TRUSTED_EMAIL_HEADER` | **Required for Headers** | `""` | HTTP header name carrying user email (e.g. `Remote-Email`). |
+| `SSO_HEADER_SECRET` | `TRUSTED_HEADER_SECRET`, `AUTH_TRUSTED_HEADER_SECRET` | **Required for Headers** | `""` | Shared secret *(secret)* sent by your proxy in `X-Auth-Secret` or `X-Proxy-Secret`. Fails closed if unset. |
+| `SSO_HEADER_NAME` | `TRUSTED_NAME_HEADER` | Optional | `""` | HTTP header name carrying user display name. |
+| `SSO_HEADER_GROUPS` | `TRUSTED_GROUPS_HEADER` | Optional | `""` | HTTP header name carrying comma-separated groups. |
+| `SSO_HEADER_ROLE` | `TRUSTED_ROLE_HEADER` | Optional | `""` | HTTP header name carrying user role (`admin` elevates to Administrators). |
+
+#### Shared SSO Provisioning & Group Sync
+
+| Environment Variable | Required | Default | Description |
+| :--- | :---: | :--- | :--- |
+| `SSO_AUTO_PROVISION` | Optional | `true` | Auto-create local accounts on first SSO login. |
+| `SSO_USER_SYNC` | Optional | `false` | Periodically sync LDAP users every 15 minutes. |
+| `SSO_GROUP_IMPORT` | Optional | `false` | Auto-create local groups matching IdP groups. |
+| `SSO_GROUP_AUTO_MATCH` | Optional | `false` | Match incoming groups to existing non-admin local groups. |
+| `SSO_GROUP_PREFIX` | Optional | `""` | Prefix prepended to imported group names. |
+| `SSO_GROUP_MAP` | Optional | `""` | Explicit `external->local` group mapping rules (`;` or newline separated). |
+
+### AI Assistant & Semantic Search Embeddings
+
+See [AI Assistant, Embeddings & Mail](/admin/configuration/ai-and-mail/).
+
+| Environment Variable | Aliases | Required | Default | Description |
+| :--- | :--- | :---: | :--- | :--- |
+| `AI_ENABLED` | — | Optional | `true` | Enable Ask AI assistant (Docker Compose defaults this to `false`). |
+| `AI_API_URL` | `AI_URL`, `OPENAI_BASE_URL` | **Required for AI** | `https://api.openai.com/v1/chat/completions` | OpenAI-compatible chat completions endpoint. |
+| `AI_API_KEY` | `OPENAI_API_KEY` | Conditional | `""` | Bearer API key *(secret)*. **Required** for OpenAI/cloud providers; optional for local Ollama/vLLM. |
+| `AI_MODEL` | — | Optional | `"gpt-4o-mini"` | Chat model identifier. |
+| `AI_MAX_TOOL_ITERATIONS` | — | Optional | `12` | Maximum tool-calling steps per prompt (`1`–`50`). |
+| `AI_EMBEDDING_ENABLED` | `EMBEDDING_ENABLED` | Optional | `true` | Enable semantic search indexing (requires PostgreSQL with `pgvector`). |
+| `AI_EMBEDDING_URL` | `EMBEDDING_URL` | **Required for Embeddings** | `"http://localhost:8000"` | OpenAI-compatible embeddings endpoint URL. |
+| `AI_EMBEDDING_API_KEY` | `EMBEDDING_API_KEY` | Optional | `""` | Bearer API key *(secret)* if your embeddings endpoint requires auth. |
+| `AI_EMBEDDING_MODEL` | `EMBEDDING_MODEL` | Optional | `"jinaai/jina-clip-v2"` | Embedding model identifier. |
+| `AI_SEMANTIC_SEARCH_THRESHOLD` | `SEMANTIC_SEARCH_THRESHOLD` | Optional | `0.75` | Minimum similarity score (`0.0`–`1.0`). |
+
+### Rate Limiting
+
+All rate limiting settings are **Optional** (enabled with safe defaults).
+
+| Environment Variable | Aliases | Required | Default | Range |
+| :--- | :--- | :---: | :--- | :--- |
+| `RATE_LIMIT_ENABLED` | — | Optional | `true` | `true` / `false` |
+| `RATE_LIMIT_AUTH` | — | Optional | `10` req/min | `1`–`100000` |
+| `RATE_LIMIT_SHARE` | — | Optional | `60` req/min | `1`–`100000` |
+| `RATE_LIMIT_API` | — | Optional | `300` req/min | `1`–`100000` |
+| `RATE_LIMIT_AI` | `AI_RATE_LIMIT` | Optional | `20` req/min | `1`–`1000` |
+
+### Mail / SMTP
+
+See [AI Assistant, Embeddings & Mail](/admin/configuration/ai-and-mail/). Leave `MAIL_SMTP_HOST` empty if you do not need outbound email.
+
+| Environment Variable | Aliases | Required | Default | Description |
+| :--- | :--- | :---: | :--- | :--- |
+| `MAIL_SMTP_HOST` | `SMTP_HOST` | **Required for Mail** | `""` | SMTP server hostname. Empty disables email delivery. |
+| `MAIL_FROM_ADDRESS` | — | **Required for Mail** | `""` | Sender email address (e.g. `noreply@cloud.example.com`). |
+| `MAIL_SMTP_USERNAME` | `SMTP_USERNAME` | Conditional | `""` | SMTP username (required if your SMTP server requires authentication). |
+| `MAIL_SMTP_PASSWORD` | `SMTP_PASSWORD` | Conditional | `""` | SMTP password *(secret)* (required if your SMTP server requires authentication). |
+| `MAIL_SMTP_PORT` | `SMTP_PORT` | Optional | `587` | SMTP port (`1`–`65535`; typically `587` for STARTTLS or `465` for SSL). |
+| `MAIL_SMTP_ENCRYPTION` | `SMTP_ENCRYPTION` | Optional | `"starttls"` | Transport encryption: `starttls`, `ssl`, or `none`. |
+| `MAIL_FROM_NAME` | — | Optional | `""` | Sender display name (e.g. `FynnCloud`). |
