@@ -11,14 +11,14 @@ FynnCloud works without LiveKit out of the box, so enabling it depends on how yo
 
 | Capability | Without LiveKit *(default)* | With LiveKit *(recommended for teams)* |
 | :--- | :--- | :--- |
-| **1:1 Audio & Video Calls** | Connects directly peer-to-peer between callers | Routed through your LiveKit server for reliable quality |
-| **Group Calls & Screen Sharing** | Limited to direct peer connections | Smooth multi-person calls and screen sharing without overloading users' bandwidth |
+| **1:1 & Small Group Calls** | Direct peer-to-peer WebRTC mesh between participants | Routed through your LiveKit server for consistent quality |
+| **Larger Group Calls & Screen Sharing** | Each caller uploads directly to every other participant, which quickly saturates upload bandwidth and CPU | Each caller sends one stream to LiveKit, scaling smoothly to larger rooms and screen sharing |
 | **Corporate Firewalls & Mobile 4G/5G** | May fail when both callers sit behind strict NAT/firewalls | Built-in **TURN relay** keeps calls working across restrictive corporate and mobile networks |
 | **Extra Setup Required** | None | ~256 MB RAM + opening 3 media ports (`7882/udp`, `7881/tcp`, `3478/udp`) |
 
 - **How it works:** Instead of every caller uploading a separate video stream to every other person in a group call, each participant sends a single stream to LiveKit (a *media router*, often called an SFU), which forwards it to everyone else. When strict firewalls block direct connections, LiveKit's built-in **TURN** relay automatically steps in so the call still connects.
 - **Security:** Your LiveKit API secret never leaves FynnCloud Server—connected apps only receive short-lived tokens to join authorized call rooms.
-- **Automatic fallback:** If LiveKit is disabled (or its credentials are incomplete), FynnCloud Talk automatically falls back to peer-to-peer calling for 1:1 calls.
+- **Automatic fallback:** If LiveKit is disabled (or its credentials are incomplete), FynnCloud Talk automatically falls back to direct peer-to-peer WebRTC (mesh) for both 1:1 and group calls.
 
 ---
 
@@ -130,5 +130,5 @@ LIVEKIT_INTERNAL_URL=http://fynncloud-livekit:7880
 
 Click **Test LiveKit Connection** in **Administration → Settings** to verify that FynnCloud Server can authenticate to your LiveKit server.
 
-- **Missing credentials:** If `LIVEKIT_URL` is set without `LIVEKIT_API_KEY` or `LIVEKIT_API_SECRET`, FynnCloud displays a warning in **Administration → Overview** and falls back to 1:1 peer-to-peer calls.
+- **Missing credentials:** If `LIVEKIT_URL` is set without `LIVEKIT_API_KEY` or `LIVEKIT_API_SECRET`, FynnCloud displays a warning in **Administration → Overview** and calls fall back to direct peer-to-peer mode.
 - **Calls connect on Wi-Fi but fail on mobile 4G/5G:** Check that `7882/udp`, `7881/tcp`, and `3478/udp` are open inbound on your server firewall, and if your server is behind cloud NAT, set `external_ip` (AIO) or `nodeIP` (Kubernetes) to its public IPv4 address.

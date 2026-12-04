@@ -144,7 +144,7 @@ See [Document Server (EuroOffice & WOPI)](/admin/configuration/document-server/)
 
 ### Audio & Video Calls (LiveKit)
 
-See [Audio & Video Calls (LiveKit)](/admin/configuration/livekit-rtc/). LiveKit is an optional media server for group calls, screen sharing, and reliable calling behind strict firewalls; leave `LIVEKIT_URL` empty to use direct peer-to-peer calling for 1:1 calls.
+See [Audio & Video Calls (LiveKit)](/admin/configuration/livekit-rtc/). LiveKit is an optional media server for scalable group calls, screen sharing, and reliable calling behind strict firewalls; leave `LIVEKIT_URL` empty to use direct peer-to-peer WebRTC calling instead.
 
 | Environment Variable | Aliases | Required | Default | Description |
 | :--- | :--- | :---: | :--- | :--- |
