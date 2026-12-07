@@ -5,6 +5,8 @@ description: Complete HTTP endpoint reference for FynnCloud Server — authentic
 
 FynnCloud Server exposes a JSON + streaming HTTP REST API under `/api/*` (plus `GET /health`). All mutating endpoints check AIO's **`BackupFreezeMiddleware`** and return **`503 Service Unavailable`** with **`Retry-After: 5`** while a crash-consistent restic backup (`backup.lock`) is in progress.
 
+For deep dives into specific areas, see [Authentication & Tokens](/developer/apps/authentication/), [Permissions & API Allowlist](/developer/apps/permissions/), [File Access, Grants & Attachments](/developer/files/access-and-grants/), [Multipart Uploads](/developer/backend/multipart-uploads/), [Webhooks & Host Realtime](/developer/apps/webhooks-and-realtime/), [Notifications, Badges & Presence](/developer/apps/notifications-and-presence/), [Zero-Knowledge Push](/developer/apps/push/), and [LiveKit RTC](/developer/apps/livekit-rtc/).
+
 ## Authentication Modes & Rate-Limit Categories
 
 | Auth Mode | Header / Credential | Notes |
@@ -22,7 +24,7 @@ Configured via `RATE_LIMIT_ENABLED` (default `true`):
 - **`.share` (`60`/min):** Public share link unlock & guest access.
 - **`.api` (`300`/min):** Standard authenticated user API routes.
 - **`.ai` (`20`/min):** Ask AI chat endpoints.
-- **Exempt from `.api` rate limiter:** `GET /api/events`, `GET /api/sync/events`, and all app-secret routes under `/api/apps/{capabilities,notifications,notifications/dismiss,badges,presence,presence/activity,realtime/publish}`.
+- **Exempt from `.api` rate limiter:** `GET /api/events`, `GET /api/sync/events`, and all app-secret routes under `/api/apps/{capabilities,access-scopes,attachments/:id,notifications,notifications/dismiss,badges,presence,presence/activity,realtime/publish}`.
 
 ---
 
@@ -78,15 +80,17 @@ Configured via `RATE_LIMIT_ENABLED` (default `true`):
 
 | Method | Path | Auth | Description |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/files/all`, `/search`, `/recent`, `/favorites`, `/shared`, `/shared-with-others`, `/trash`, `/resolve` | User / App (`files:all:read` required!) | Drive listings & hybrid filename/semantic search |
-| `GET` | `/api/files/:id`, `/download`, `/thumbnail`, `/versions`, `/activity` | User / Share / App (`activity` also requires `user:read`) | Metadata, Range download, thumbnail, version list, unified activity feed |
-| `POST` / `PATCH` / `DELETE` | `/api/files/folder`, `/api/files/:id`, `/move`, `/favorite`, `/restore`, `/permanent` | User / App (`files:*:write`) | Create folders, rename, move, favorite, trash, restore, permanently delete |
-| `POST` | `/api/files/upload/init`, `PUT /upload/:id/part/:n`, `POST /upload/:id/complete`, `DELETE /upload/:id` | User / Share (`file_drop`/`collaborative`) / App | 3-step chunked upload protocol (see [Multipart Uploads](/developer/backend/multipart-uploads/)) |
+| `GET` | `/api/files/all`, `/search`, `/recent`, `/favorites`, `/shared`, `/shared-with-others`, `/trash`, `/resolve` | User / App (`files:all:read` required!) | Drive listings & hybrid filename/semantic search (excludes hidden app attachments & `context`-only grants) |
+| `GET` | `/api/files/:id`, `/download`, `/thumbnail`, `/versions`, `/activity` | User / Share / App (`files:attachments` & `files:grants` also allow confined single-file reads; `activity` requires `user:read`) | Metadata, Range download, thumbnail, version list, unified activity feed |
+| `POST` / `PATCH` | `/api/files/create-directory`, `/create-file`, `/:id`, `/copy`, `/move`, `/:id/favorite`, `/trash`, `/restore`, `/permanent-delete` | User / App (`files:*:write`) | Create folders/files, rename, copy ("Save to Drive" promotes hidden attachments), move, favorite, trash, restore, permanently delete |
+| `POST` / `PUT` / `DELETE` | `/api/files/multipart/initiate`, `/multipart/:sessionID/part/:n`, `/multipart/:sessionID/complete`, `/multipart/:sessionID/abort` | User / Share (`file_drop`/`collaborative`) / App (`files:*:write` or `files:attachments` with `attachment: true`) | 3-step chunked upload protocol & hidden app attachments (see [Multipart Uploads](/developer/backend/multipart-uploads/)) |
+| `DELETE` | `/api/files/attachments/:id` | User / App (`files:attachments`) | Permanently delete a hidden app attachment owned by the acting user and calling app |
 | `POST` / `DELETE` | `/api/files/:id/versions/:versionID/restore`, `DELETE /versions/:versionID` | User / App (`files:*:write`) | Non-destructive restore or delete historical file version |
 | `GET` | `/api/activities` | User / App (`files:all:read` **AND** `user:read`) | Account-wide file activity stream |
 | `GET` | `/api/sync/changes`, `POST /api/sync/ack`, **`GET /api/sync/events`** | User (`sync/events` exempt from `.api` limit) | Incremental delta sync, cursor ack, and real-time file sync SSE stream |
-| `GET` / `POST` / `PATCH` / `DELETE` | `/api/files/:id/internal-shares`, `/internal-shares/:shareID` | User *(forbidden for App tokens)* | Manage `viewer`, `editor`, `manager` user/group shares |
-| `GET` / `POST` / `PATCH` / `DELETE` | `/api/files/:id/share-links`, `/share-links/:linkID` | User *(forbidden for App tokens)* | Manage `view_only`, `file_drop`, `collaborative` public links |
+| `GET` | `/api/files/:id/access` | User / App (`files:grants`) | List unified `{ grants, links }` on a file or folder (app tokens receive only their own `app_scope` grants and `links: []`) |
+| `POST` / `PATCH` / `DELETE` | `/api/files/:id/access/grants`, `/access/grants/:grantID` | User / App (`files:grants`) | Create/upsert, update role, or revoke `user`, `group`, or `app_scope` grants (`viewer`, `editor`, `manager`; `visibility`: `drive` \| `context`; opt-in `notify`). App tokens limited to own `app_scope` grants (`viewer`/`editor`, `context`, no emails) attenuated to the app's own read/write capability on that file (or `files:attachments` for own hidden attachments). |
+| `POST` / `DELETE` | `/api/files/:id/access/links`, `/access/links/:linkID` | User *(forbidden for App tokens)* | Create or revoke `view_only`, `file_drop`, `collaborative` public links (owners & `manager` collaborators; rejected for hidden attachments) |
 | `GET` / `POST` | `/api/share/:token`, `/api/share/:token/unlock` | Public (`.share`) | Public share info & password unlock (`ShareAccessToken`) |
 | `GET` | `/api/files/:id/editor` | User / Collaborative Share *(explicitly forbids App tokens: `403`)* | Mint EuroOffice DocsAPI or WOPI editor session |
 | `GET` / `POST` | `/api/wopi/files/:id`, `/api/wopi/files/:id/contents` | `WopiAccessToken` | WOPI host protocol callbacks |
@@ -102,7 +106,9 @@ Configured via `RATE_LIMIT_ENABLED` (default `true`):
 | `POST` | `/api/apps/:appId/token` | User | Mint scoped `AppAccessToken` (`{ token, expires_in }`) |
 | `GET` | `/api/apps/integrations` | App Token | Discover compatibility/availability of `compatibility.apps` targets |
 | `ALL` | `/api/apps/:appId/proxy/**` | User / App Token / Cross-App Secret / `public_paths` | Authenticating App Gateway with HMAC-SHA256 identity signatures |
-| `GET` | `/api/apps/capabilities` | App Secret *(exempt)* | `{ notifications, badges, presence, events, realtime, push }` |
+| `GET` | `/api/apps/capabilities` | App Secret *(exempt)* | `{ notifications, badges, presence, events, realtime, push, accessScopes, attachments }` |
+| `GET` / `PUT` / `DELETE` | `/api/apps/access-scopes`, `/access-scopes/:scopeKey` | App Secret (`files:grants`, *exempt*) | List, idempotently upsert (`{ name, userIDs, groupIDs }`), or delete app-managed access scopes (delete cascades to revoke grants) |
+| `DELETE` | `/api/apps/attachments/:id` | App Secret (`files:attachments`, *exempt*) | Permanently delete a hidden attachment belonging to the calling app and release uploader quota (`403` on regular Drive files) |
 | `POST` | `/api/apps/notifications`, `/notifications/dismiss` | App Secret (`notifications:send`, *exempt*) | Upsert/dismiss persistent notifications & dispatch HPKE push |
 | `PUT` | `/api/apps/badges` | App Secret (`notifications:send`, *exempt*) | Set or clear rail badges |
 | `GET` | `/api/apps/presence` | App Secret (`user:read`, *exempt*) | Query online users & resolved presence entries |

@@ -13,10 +13,6 @@ Redis is a required runtime dependency of FynnCloud Server. It coordinates fast,
 
 In **FynnCloud AIO**, **Docker Compose**, and the **Helm chart**, Redis is provisioned and wired automatically. You only need to set `REDIS_URL` manually when connecting to an external or managed Redis service.
 
-:::note[Startup retries]
-If Redis is still starting up when `fynncloud-server` boots, FynnCloud automatically waits and retries with backoff before starting background job workers and real-time listeners.
-:::
-
 ---
 
 ## What FynnCloud Uses Redis For
@@ -27,10 +23,6 @@ If Redis is still starting up when `fynncloud-server` boots, FynnCloud automatic
 - **Real-time updates & presence:** Broadcasts file sync events, online status, app notifications, and unread badges to connected browsers.
 - **Background jobs:** Queues thumbnail generation, semantic search indexing, and outgoing emails.
 - **Live settings sync:** Propagates Admin Settings and SSO changes immediately to every running replica without a restart.
-
-:::caution[Manual database edits to subscriptions]
-Subscription status is cached in memory until updated through the Admin UI or a server restart. If you ever modify a subscription record directly in PostgreSQL, restart `fynncloud-server` so all replicas pick up the change.
-:::
 
 ---
 

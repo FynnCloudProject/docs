@@ -6,7 +6,7 @@ description: Deploy FynnCloud using the hardened production or development Docke
 Use the standalone Docker Compose stack from [`FynnCloud-Infrastructure`](https://github.com/FynnCloudProject/FynnCloud-Infrastructure) when you prefer managing containers directly with Compose or integrating into an existing Nginx, Caddy, or Traefik reverse proxy.
 
 :::tip[Prefer managed updates, backups & App Store orchestration?]
-For most single-server deployments, [FynnCloud AIO](/admin/installation/aio/) is easier to operate and includes signed atomic updates, encrypted `restic` backups, per-app isolated networks, and one-click EuroOffice/LiveKit toggles. You can also migrate an existing Compose deployment into AIO later using `fynncloud-aio migrate --reuse-volumes`.
+For most single-server deployments, [FynnCloud AIO](/admin/installation/aio/) is easier to operate and includes signed atomic updates, encrypted `restic` backups, managed App Store containers, and one-click EuroOffice/LiveKit toggles. You can also migrate an existing Compose deployment into AIO later using `fynncloud-aio migrate --reuse-volumes`.
 :::
 
 ## Stack Services (`docker-compose.yml`)

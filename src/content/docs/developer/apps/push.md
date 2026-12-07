@@ -1,18 +1,11 @@
 ---
-title: Zero-Knowledge HPKE Push & LiveKit RTC
-description: Build native mobile push decryption (HPKE X25519 / AES-256-GCM) and app-isolated LiveKit SFU voice/video rooms using /api/push/devices and /api/rtc/*.
+title: Zero-Knowledge Push (HPKE)
+description: Register mobile push devices via /api/push/devices and decrypt RFC 9180 HPKE (X25519 / AES-256-GCM) push payloads on iOS, macOS, and Android.
 ---
 
-FynnCloud provides two built-in platform brokers so apps never handle raw Apple APNs `.p8` keys, Firebase credentials, or LiveKit master API secrets:
+FynnCloud includes a built-in **Zero-Knowledge HPKE Push broker** (`/api/push/devices`) so third-party apps never handle raw Apple APNs `.p8` keys or Firebase credentials, and external push relays never see plaintext notification titles, bodies, or keys.
 
-1. **Zero-Knowledge HPKE Push (`/api/push/devices`)** — End-to-end encrypted mobile/desktop push delivery for apps with `notifications:send` (plus iOS PushKit VoIP when combined with `rtc:rooms` and `push.voip: true`).
-2. **LiveKit RTC Broker (`/api/rtc/*`)** — App-isolated SFU room token minting and moderation for apps with `rtc:rooms`.
-
----
-
-## Part 1: Zero-Knowledge HPKE Push Notifications
-
-### 1. Declare Push Support in `manifest.json`
+## 1. Declare Push Support in `manifest.json`
 
 ```json
 {
@@ -27,7 +20,9 @@ FynnCloud provides two built-in platform brokers so apps never handle raw Apple 
 - `push.gateways`: 1–5 public `https://` PushRelay URLs allowed for your companion clients. (Administrators can override per app with `PUSH_GATEWAY_OVERRIDES`.)
 - `push.voip`: Required alongside `notifications:send` + `rtc:rooms` to permit `apns-voip` registrations on iOS.
 
-### 2. Generate Device X25519 Keypair & Register (`/api/push/devices`)
+---
+
+## 2. Generate Device X25519 Keypair & Register (`/api/push/devices`)
 
 On first launch (and whenever the OS rotates the push token), the native companion client generates a Curve25519 keypair (`Curve25519.KeyAgreement.PrivateKey`), stores the private key in the device Keychain / App Group Keychain (shared with your iOS `UNNotificationServiceExtension`), and registers the raw 32-byte base64 public key:
 
@@ -49,7 +44,7 @@ Content-Type: application/json
 }
 ```
 
-#### Transport & Validation Rules
+### Transport & Validation Rules
 
 | Transport | Platforms | `target` Format | Token Format | Keypair Required? | Notes |
 | :--- | :--- | :--- | :--- | :---: | :--- |
@@ -65,9 +60,11 @@ Content-Type: application/json
   - `DELETE /api/push/devices/:deviceID` — Delete one registration.
   - `DELETE /api/push/devices/installation/:installationID` — Delete all transports (e.g. both `apns` and `apns-voip`) for an installation on sign-out.
 
-### 3. HPKE Encryption Wire Format (`PushCrypto`)
+---
 
-Whenever your backend calls `POST /api/apps/notifications` (or `/dismiss`), `PushDispatchService` automatically seals an `EncryptedPushPayload` (`v: 1`) individually for every registered device of each recipient:
+## 3. HPKE Encryption Wire Format (`PushCrypto`)
+
+Whenever your backend sends or dismisses a notification via [`POST /api/apps/notifications`](/developer/apps/notifications-and-presence/), `PushDispatchService` automatically seals an `EncryptedPushPayload` (`v: 1`) individually for every registered device of each recipient:
 
 - **Ciphersuite (RFC 9180 Base Mode):**
   - KEM: `DHKEM(X25519, HKDF-SHA256)`
@@ -75,7 +72,7 @@ Whenever your backend calls `POST /api/apps/notifications` (or `/dismiss`), `Pus
   - AEAD: `AES-256-GCM`
   - Domain info string: **`"fynncloud-push-v1"`** (UTF-8 bytes)
 - **Wire encoding (`ciphertext`):** `base64(encapsulatedKey[32 bytes] || aeadCiphertextAndTag)`
-- **Collapse ID:** `hex(SHA256("<appId>:<key>")[0..<16])` (32 lowercase hex chars, never exposes plaintext `key` to relays)
+- **Collapse ID:** `hex(SHA256("<appId>:<key>")[0..<16])` (32 lowercase hex chars — never exposes plaintext `key` to relays)
 - **Plaintext JSON (`EncryptedPushPayload` v1):**
 
 ```json
@@ -97,7 +94,9 @@ Whenever your backend calls `POST /api/apps/notifications` (or `/dismiss`), `Pus
 
 For dismiss events (`POST /api/apps/notifications/dismiss`), `event` is `"dismiss"` with `{ "v": 1, "event": "dismiss", "appId": "...", "key": "..." }`, sent as `kind: "background"` with `ttlSeconds: 30`.
 
-### 4. On-Device Decryption (Swift `CryptoKit`)
+---
+
+## 4. On-Device Decryption (Swift `CryptoKit`)
 
 ```swift
 import CryptoKit
@@ -124,78 +123,13 @@ func decryptFynnCloudPush(ciphertextBase64: String, privateKey: Curve25519.KeyAg
 }
 ```
 
-### Routing Behavior for Ringing Calls vs Alerts
+---
+
+## 5. Routing Behavior for Ringing Calls vs Alerts
 
 - When `descriptor.kind == "call"` and `effectiveSound != "none"` (not muted by DND):
   - On **iOS**, dispatch targets **`apns-voip` exclusively** (`kind: "voip"`, `urgency: "call"`, `ttlSeconds: min(remaining ?? 45, 60)`, `collapseId: nil`) so CallKit rings immediately.
   - Non-call pushes **never** use `apns-voip`.
-  - Call pushes do **not** fall back to `core` app devices—only the calling app's native companion devices receive them.
+  - Call pushes do **not** fall back to `core` app devices — only the calling app's native companion devices receive them.
 - Non-call alerts target the app's registered companion devices if the user has any, otherwise falling back to `core` (`FynnCloud-Apple`) devices.
 - PushRelay returns HTTP `410` (`unregistered: true`) on dead APNs/FCM tokens, and FynnCloud automatically prunes them from `push_devices`.
-
----
-
-## Part 2: LiveKit RTC Broker (`/api/rtc/*`)
-
-Apps declaring **`rtc:rooms`** call `/api/rtc/*` from their **backend** using `X-FynnCloud-App-ID` + `X-FynnCloud-App-Secret`. Every room name is validated against `^[A-Za-z0-9._\-]{1,128}$` (disallowing `..`) and automatically isolated as **`app_<appId>_<room>`**.
-
-### 1. Check LiveKit Availability (`GET /api/rtc/status`)
-
-```json
-// Configured:
-{ "enabled": true, "url": "wss://cloud.example.com/livekit" }
-
-// Unconfigured (fall back to P2P WebRTC):
-{ "enabled": false, "url": null }
-```
-
-### 2. Mint a Participant Token (`POST /api/rtc/token`)
-
-Request:
-
-```json
-{
-  "room": "room-42",
-  "identity": "<userUUID>",
-  "name": "Alice",
-  "metadata": "{\"avatar\":\"...\"}",
-  "canPublish": true,
-  "canSubscribe": true,
-  "canPublishData": true,
-  "ttlSeconds": 3600
-}
-```
-
-- `identity`: 1–128 chars.
-- `ttlSeconds`: clamped to **`60`–`86400`** seconds (default `3600`).
-- `canPublish` / `canSubscribe` / `canPublishData`: default `true`.
-
-Response (`200 OK`):
-
-```json
-{
-  "enabled": true,
-  "url": "wss://cloud.example.com/livekit",
-  "room": "app_talk_room-42",
-  "token": "<HS256 LiveKit JWT>",
-  "expiresIn": 3600
-}
-```
-
-If LiveKit is not configured on the instance, `POST /api/rtc/token` still returns `200 OK` with `{ "enabled": false, "url": null, "room": null, "token": null, "expiresIn": null }` so your app can seamlessly fall back to P2P WebRTC.
-
-### 3. Room Moderation (Twirp Proxy)
-
-- **Mute/unmute a participant's audio tracks:**
-  ```http
-  POST /api/rtc/rooms/:room/mute
-  Content-Type: application/json
-
-  { "identity": "<userUUID>", "muted": true }
-  ```
-  Returns `204 No Content`. Internally calls LiveKit `GetParticipant` and `MutePublishedTrack` for every published `AUDIO` track.
-- **Kick / remove a participant:**
-  ```http
-  DELETE /api/rtc/rooms/:room/participants/:identity
-  ```
-  Returns `204 No Content` (treats LiveKit `404 not_found` as idempotent success).

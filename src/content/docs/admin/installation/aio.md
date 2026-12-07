@@ -3,7 +3,7 @@ title: FynnCloud AIO (Recommended)
 description: Deploy and operate the FynnCloud All-In-One supervisor with automatic Caddy HTTPS, optional EuroOffice and LiveKit calling, signed atomic updates, and encrypted backups.
 ---
 
-**FynnCloud AIO** (`fynncloud-aio`) is the recommended way to self-host FynnCloud on a Linux server. A single lightweight supervisor container manages your entire stack from `/data/stack.yaml`, handles HTTPS certificates via Caddy, runs optional **EuroOffice** (in-browser documents) and **LiveKit** (group audio/video calls) services, isolates third-party apps on per-app networks, executes encrypted `restic` backups, and applies **cryptographically signed atomic updates** with automatic rollback.
+**FynnCloud AIO** (`fynncloud-aio`) is the recommended way to self-host FynnCloud on a Linux server. A single lightweight supervisor container manages your entire stack from `/data/stack.yaml`, handles HTTPS certificates via Caddy, runs optional **EuroOffice** (in-browser documents) and **LiveKit** (group audio/video calls) services, runs third-party apps on a dedicated internal apps network, executes encrypted `restic` backups, and applies **cryptographically signed atomic updates** with automatic rollback.
 
 ## Prerequisites
 
@@ -121,11 +121,11 @@ Reconcile the stack from `/data/stack.yaml` or update the running `fynncloud-aio
 
 ### Network Topology
 
-AIO creates **two core Docker networks** plus **one isolated network per installed app**:
+AIO creates **three Docker networks**:
 
 1. **`fynncloud-frontend`** *(bridge)* — Connects Caddy (`fynncloud-proxy`), web frontend, API server, optional EuroOffice, and optional LiveKit signaling.
 2. **`fynncloud-backend`** *(internal, no internet access)* — Air-gapped data network for PostgreSQL and Redis.
-3. **`fynncloud-app-net-<appId>`** *(per installed app; internal by default)* — Connects only that app container, `fynncloud-server`, and (if required by the app) PostgreSQL. Installed apps cannot scan or reach each other.
+3. **`fynncloud-apps-network`** *(internal by default, no outbound internet access)* — Dedicated network shared by installed third-party apps, `fynncloud-server`, and PostgreSQL (each app still gets its own isolated PostgreSQL schema/role, and apps cannot reach Redis or the internet).
 
 ### Control Plane & Re-Authentication
 
@@ -214,7 +214,7 @@ All supervisor environment variables below are **Optional**—most installations
 | `AIO_ALLOW_DOWNGRADE` | Optional | `false` | Allow rolling back to an older release version than currently installed. |
 | `AIO_ALLOW_HOST_LOOPBACK_DEV` | Optional | `false` | Allow app containers to reach host loopback services during local development. |
 | `AIO_ALLOW_WRITABLE_APP_ROOTFS` | Optional | `false` | Relax read-only filesystem enforcement on installed app containers. |
-| `AIO_APPS_NETWORK_INTERNAL` | Optional | `true` | Keep per-app Docker networks internal with no outbound internet access. |
+| `AIO_APPS_NETWORK_INTERNAL` | Optional | `true` | Keep `fynncloud-apps-network` internal with no outbound internet access. |
 | `AIO_ALLOW_SOCKET_RECOVERY_KIT` | Optional | `true` | Set `false` to disable Recovery Kit export from the Admin UI (CLI `recovery-kit` only). |
 | `LOG_LEVEL` | Optional | `info` | Supervisor log verbosity (`debug`, `info`, `warning`, `error`). |
 

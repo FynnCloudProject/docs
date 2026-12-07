@@ -51,7 +51,7 @@ Every FynnCloud app is described by a `manifest.json` validated against [`https:
 | `drawer` | No | `{ enabled?: boolean }` (default `true`) | Whether the app appears in the bottom app drawer |
 | `database` | No | `boolean \| { required?: boolean, engine?: "postgres" }` | Auto-provisions an isolated PostgreSQL role and schema |
 | `storage` | No | `boolean \| { volume_required?: boolean, mount_path?: string }` | Auto-provisions a persistent host Docker volume (default mount `/data`) |
-| `permissions` | No | `string[]` (unique) | Requested capability scopes (see exact 12 valid scopes below) |
+| `permissions` | No | `string[]` (unique) | Requested capability scopes (see exact 14 valid scopes below) |
 | `events` | No | `string[] \| { endpoint?: string, subscriptions?: string[] }` | Webhook event subscriptions |
 | `hooks` | No | `{ file_actions?: [], new_file?: [] }` | Context-menu actions and **New** menu entries in Files |
 | `deploy` | No | `object` | Container image, port, resource limits, healthcheck, env, rootfs, and UID |
@@ -103,24 +103,15 @@ Each `ui.sidebar[]` entry supports:
 
 ---
 
-## `permissions` — All 12 Valid Capability Scopes
+## `permissions` — Valid Capability Scopes
 
-Only these exact **12** strings are valid in `manifest.json` and `AppScope.swift`:
+`manifest.json` accepts any unique subset of FynnCloud's **14** valid capability scopes (validated by `AppManifestValidator` / `AppScope.swift`):
 
-| Scope | Capability Granted |
-| :--- | :--- |
-| `files:all:read` | Read any file/folder in the user's drive + drive-wide endpoints (`/all`, `/search`, `/recent`, `/favorites`, `/shared`, `/trash`, `/resolve`) + receive `file.*` webhooks |
-| `files:all:write` | Upload, modify, rename, move, or delete any file/folder in the user's drive |
-| `files:selected:read` | Read only files/folders explicitly passed via a file action, `pickFiles()`, or `new_file` hook (`allowedFileIds` / `allowedFolderIds`) |
-| `files:selected:write` | Write/create only inside explicitly selected files or the user-chosen `destination: "folder"` |
-| `user:read` | Read `/api/user/me`, `/api/user/quotas`, `/api/user/:id/avatar`, `/api/directory/recipients`, `/api/directory/groups`, `/api/presence`, and receive `presence.updated` on `/api/events` |
-| `groups:read` | Server-to-server (`X-FynnCloud-App-Secret`) resolution of group memberships (`/api/directory/groups/:groupID/members`) |
-| `users:events` | Subscribe to `user.*` and `group.*` webhooks |
-| `presence:write` | Update signed-in user's Core presence (`PUT /api/user/status`) and publish elevated app activity headlines (`PUT /api/apps/presence/activity`) |
-| `notifications:send` | Send/dismiss persistent host notifications (`POST /api/apps/notifications`), set badges (`PUT /api/apps/badges`), register mobile push devices (`/api/push/devices`) |
-| `realtime:push` | Fan out live events to the app's frames over the host SSE stream (`POST /api/apps/realtime/publish`) |
-| `rtc:rooms` | Mint namespaced LiveKit SFU room tokens & moderate rooms (`/api/rtc/*`). Combined with `notifications:send` (and `push.voip: true`), unlocks iOS **PushKit VoIP** (`apns-voip`). |
-| `media:capture` | Request microphone, camera, or screen capture through the host WebRTC media relay |
+- **Files:** `files:all:read`, `files:all:write`, `files:selected:read`, `files:selected:write`, `files:attachments`, `files:grants`
+- **User, Directory & Events:** `user:read`, `groups:read`, `users:events`, `presence:write`
+- **Realtime, Notifications, Calls & Media:** `notifications:send`, `realtime:push`, `rtc:rooms`, `media:capture`
+
+For the full scope definitions, endpoint allowlists, and the `409` upgrade consent gate, see [Permissions & API Allowlist](/developer/apps/permissions/). For how `files:attachments` and `files:grants` interact with Drive file authorization, see [File Access, Grants & Attachments](/developer/files/access-and-grants/).
 
 :::note[No separate `push:voip` scope]
 There is **no** `push:voip` permission string. iOS PushKit VoIP registration (`apns-voip`) is authorized by combining **`notifications:send`** + **`rtc:rooms`** in `permissions` and setting **`"push": { "voip": true, ... }`** in `manifest.json`.

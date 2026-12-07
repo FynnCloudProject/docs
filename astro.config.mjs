@@ -11,7 +11,11 @@ export default defineConfig({
   output: 'static',
   // Treat published doc URLs like a public API: add a redirect here whenever
   // a page is moved or renamed so in-app links and bookmarks keep working.
-  redirects: {},
+  redirects: {
+    '/developer/apps/permissions-and-auth': '/developer/apps/authentication/',
+    '/developer/apps/webhooks-and-notifications': '/developer/apps/webhooks-and-realtime/',
+    '/developer/apps/push-and-rtc': '/developer/apps/push/',
+  },
   integrations: [
     starlight({
       title: 'FynnCloud Docs',
@@ -184,24 +188,38 @@ export default defineConfig({
             items: [
               { label: 'Overview', slug: 'developer' },
               {
-                label: 'App Platform',
+                label: 'Getting Started',
                 items: [
-                  { label: 'Architecture & Getting Started', slug: 'developer/apps/getting-started' },
+                  { label: 'Architecture & Quickstart', slug: 'developer/apps/getting-started' },
                   { label: 'Manifest Reference (v1)', slug: 'developer/apps/manifest' },
-                  { label: 'Runtime, Storage & Gateway', slug: 'developer/apps/runtime-and-security' },
-                  { label: 'Permissions, OAuth & Tokens', slug: 'developer/apps/permissions-and-auth' },
+                ],
+              },
+              {
+                label: 'Auth, Permissions & Files',
+                items: [
+                  { label: 'Authentication & Tokens', slug: 'developer/apps/authentication' },
+                  { label: 'Permissions & API Allowlist', slug: 'developer/apps/permissions' },
+                  { label: 'File Access, Grants & Attachments', slug: 'developer/files/access-and-grants' },
+                  { label: 'Multipart Uploads', slug: 'developer/backend/multipart-uploads' },
+                ],
+              },
+              {
+                label: 'App Capabilities & SDK',
+                items: [
                   { label: 'Frontend App Bridge SDK', slug: 'developer/apps/app-bridge' },
-                  { label: 'Webhooks, Notifications & Presence', slug: 'developer/apps/webhooks-and-notifications' },
-                  { label: 'Zero-Knowledge Push & LiveKit RTC', slug: 'developer/apps/push-and-rtc' },
+                  { label: 'Runtime, Storage & Cross-App Proxy', slug: 'developer/apps/runtime-and-security' },
+                  { label: 'Webhooks & Host Realtime (SSE)', slug: 'developer/apps/webhooks-and-realtime' },
+                  { label: 'Notifications, Badges & Presence', slug: 'developer/apps/notifications-and-presence' },
+                  { label: 'Zero-Knowledge Push (HPKE)', slug: 'developer/apps/push' },
+                  { label: 'Audio & Video Calls (LiveKit RTC)', slug: 'developer/apps/livekit-rtc' },
                   { label: 'Publishing & Catalog CI', slug: 'developer/apps/publishing' },
                 ],
               },
               {
-                label: 'Server & APIs',
+                label: 'Server Reference',
                 items: [
                   { label: 'Backend REST API', slug: 'developer/backend/rest-api' },
-                  { label: 'Multipart Uploads', slug: 'developer/backend/multipart-uploads' },
-                  { label: 'SettingsService Architecture', slug: 'developer/backend/settings-service' },
+                  { label: 'SettingsService Internals', slug: 'developer/backend/settings-service' },
                 ],
               },
             ],

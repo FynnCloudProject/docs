@@ -10,7 +10,7 @@ The official FynnCloud App Store catalog ([`apps.fynncloud.ch`](https://apps.fyn
 Every PR adding or updating `apps/<app-id>/` runs strict automated checks before publishing:
 
 1. **JSON Schema (`app-manifest-v1.json`) validation:**
-   - Required fields (`id`, `name`, `version`, `category`, `compatibility.fynncloud`), valid kebab-case `id` matching the directory name, strict SemVer `version`, valid permissions from the exact 12 allowed scopes, no `:latest` image tag, non-zero `deploy.user` UID.
+   - Required fields (`id`, `name`, `version`, `category`, `compatibility.fynncloud`), valid kebab-case `id` matching the directory name, strict SemVer `version`, valid permissions from the exact 14 allowed scopes, no `:latest` image tag, non-zero `deploy.user` UID.
 2. **SDK-vs-`compatibility.fynncloud` check:**
    - CI inspects `@fynncloud/app-bridge` usage and feature declarations to verify your `compatibility.fynncloud` SemVer range actually matches the host version required by the capabilities you use.
 3. **Monochrome `icon.svg` validation:**
@@ -51,9 +51,9 @@ Instance administrators (and the Admin UI at `/admin/apps`) manage installed app
 | Method & Path | Purpose |
 | :--- | :--- |
 | `GET /api/apps` | List installed apps, runtime status, health, and compatibility state |
-| `POST /api/apps/install` | Install an app from the catalog (or dev endpoint); provisions isolated network, database schema, volume, and `FYNNCLOUD_APP_SECRET` |
+| `POST /api/apps/install` | Install an app from the catalog (or dev endpoint); attaches container to `fynncloud-apps-network` and provisions database schema, volume, and `FYNNCLOUD_APP_SECRET` |
 | `PUT /api/apps/:id/update` | Upgrade an installed app to a new manifest/image. Returns **`409 Conflict`** if new `permissions` or wider `compatibility.apps` require explicit admin re-consent |
 | `POST /api/apps/:id/enable` / `disable` | Start or stop the app container without removing its database or volume |
 | `POST /api/apps/:id/restart` | Restart the app container |
-| `DELETE /api/apps/:id` | Uninstall the app, tear down container/network, and optionally purge provisioned DB schema & data volume |
+| `DELETE /api/apps/:id` | Uninstall the app, remove its container, and optionally purge provisioned DB schema & data volume |
 | `GET /api/apps/:id/logs` | Fetch recent container logs for troubleshooting |

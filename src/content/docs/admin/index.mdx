@@ -11,7 +11,7 @@ Welcome to the **FynnCloud Administration Manual**. This manual covers everythin
 
 | Method | Best For | HTTPS & Reverse Proxy | Signed Updates & Backups | App Store Containers | Audio & Video Calls (LiveKit) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **[FynnCloud AIO](/admin/installation/aio/)** *(Recommended)* | Single-host VPS / bare-metal Linux servers | Automatic Caddy HTTPS (or `--behind-proxy`) | Built-in (signed atomic updates + encrypted `restic` backups + weekly verification) | Built-in isolated per-app networks | Built-in (`--enable-livekit` or Admin UI toggle) |
+| **[FynnCloud AIO](/admin/installation/aio/)** *(Recommended)* | Single-host VPS / bare-metal Linux servers | Automatic Caddy HTTPS (or `--behind-proxy`) | Built-in (signed atomic updates + encrypted `restic` backups + weekly verification) | Built-in (`fynncloud-apps-network`, internal by default) | Built-in (`--enable-livekit` or Admin UI toggle) |
 | **[Docker Compose](/admin/installation/docker-compose/)** | Custom Docker hosts, existing Nginx/Caddy stacks | External reverse proxy (Nginx, Caddy, Traefik) | Manual `docker compose pull` & `pg_dump` | Optional (requires Docker socket proxy) | Optional manual container |
 | **[Kubernetes (Helm)](/admin/installation/kubernetes/)** | Multi-node clusters, CloudNativePG, Gateway API | Gateway API (`HTTPRoute`) or Ingress | Helm / ArgoCD GitOps | External or custom | Built-in host-network LiveKit deployment |
 

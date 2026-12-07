@@ -13,7 +13,7 @@ You can view the last run time of scheduled tasks—and run supported tasks manu
 | :--- | :--- | :--- |
 | **Session activity flush** | Every 1 minute | Persists buffered session activity timestamps to PostgreSQL without adding database writes on every request |
 | **LDAP directory sync** | Every 15 minutes | Synchronizes LDAP users and groups when LDAP user sync or group import is enabled |
-| **Abandoned upload cleanup** | Hourly (`:00`) | Removes incomplete multipart uploads and temporary chunks older than 24 hours (both local disk and S3) |
+| **Abandoned upload cleanup** | Hourly (`:00`) | Removes incomplete multipart uploads and temporary chunks older than 24 hours (both local disk and S3), and sweeps unreferenced hidden app attachments older than 24 hours |
 | **Storage quota reconciliation** | Hourly (`:30`) | Recalculates user storage usage totals across active files, Trash items, and saved file versions |
 | **Expired token cleanup** | Daily (`01:00`) | Removes expired login codes, refresh tokens, share tokens, and revoked sessions |
 | **Trash cleanup** | Daily (`02:00`) | Permanently deletes items in Trash older than `STORAGE_TRASH_RETENTION_DAYS` (default `30` days). Skips automatically while an AIO backup is running. |
