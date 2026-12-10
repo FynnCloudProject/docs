@@ -3,9 +3,9 @@ title: Notifications, Badges & Presence
 description: Send persistent host notifications with mobile HPKE push dispatch, manage App Switcher unread badges, and integrate with FynnCloud's 3-signal Presence Engine.
 ---
 
-FynnCloud's notification and presence APIs let your app notify users, ring incoming calls, badge its App Switcher icon, and read or elevate live presence — even when your app has no open browser iframe (`"ui": { "background": false }`).
+FynnCloud's server-driven notification and presence APIs let your app notify users, ring incoming calls, badge its App Switcher icon, and read or elevate live presence — **even when the user does not have your app open in the browser**.
 
-All backend endpoints below authenticate with **`X-FynnCloud-App-ID`** + **`X-FynnCloud-App-Secret`** against `FYNNCLOUD_INTERNAL_API_URL` and are **exempt from per-IP `.api` rate limiting**.
+All backend endpoints below authenticate with **`X-FynnCloud-App-ID`** + **`X-FynnCloud-App-Secret`** against **`FYNNCLOUD_API_URL`** and are **exempt from per-IP `.api` rate limiting**.
 
 ## 1. Persistent Notifications (`notifications:send`)
 
@@ -86,7 +86,7 @@ Requires **`user:read`**. Optional query `?userIds=<uuid1>,<uuid2>` (up to 200 I
 
 ```json
 {
-  "online": [{ "userId": "<uuid>", "lastSeenAt": "2026-12-02T14:00:00Z" }],
+  "online": [{ "userId": "<uuid>", "lastSeenAt": "2026-12-08T14:00:00Z" }],
   "users": [
     {
       "userId": "<uuid>",
@@ -96,7 +96,7 @@ Requires **`user:read`**. Optional query `?userIds=<uuid1>,<uuid2>` (up to 200 I
       "activityAppId": "talk",
       "activityLabel": "In a call",
       "statusMessage": "Back at 15:00",
-      "lastSeenAt": "2026-12-02T14:00:00Z"
+      "lastSeenAt": "2026-12-08T14:00:00Z"
     }
   ]
 }

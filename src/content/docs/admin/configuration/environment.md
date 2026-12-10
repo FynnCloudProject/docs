@@ -51,6 +51,8 @@ If both `<KEY>` and `<KEY>_FILE` are set, the direct environment variable wins.
 | `TRUST_CLOUDFLARE_HEADERS` | — | Optional | `false` | Set `true` (alongside `SERVER_TRUSTED_PROXIES`) to read client IPs from `CF-Connecting-IP` and `True-Client-IP`. |
 | `STORAGE_MAX_CHUNK_SIZE` | `MAX_CHUNK_SIZE` | Optional | `100mb` | Maximum size per multipart upload chunk. Keep at least `5mb` when using S3. |
 | `MAX_BODY_SIZE` | `SERVER_MAX_BODY_SIZE`, `STORAGE_MAX_BODY_SIZE` | Optional | `STORAGE_MAX_CHUNK_SIZE` (`100mb`) | Global maximum HTTP request body size. |
+| `APP_STORAGE_MAX_OBJECT_BYTES` | — | Optional | `50mb` | Maximum size of a single object written via app-owned storage (`storage:app`). |
+| `APP_STORAGE_MAX_BYTES_PER_APP` | — | Optional | `1gb` | Default total `storage:app` quota per installed app (overridable per app in Admin → Apps). |
 
 ### Database & Redis
 

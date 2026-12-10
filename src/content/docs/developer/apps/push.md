@@ -1,30 +1,35 @@
 ---
 title: Zero-Knowledge Push (HPKE)
-description: Register mobile push devices via /api/push/devices and decrypt RFC 9180 HPKE (X25519 / AES-256-GCM) push payloads on iOS, macOS, and Android.
+description: Register mobile push devices via /api/push/devices and decrypt post-quantum X-Wing (ML-KEM-768 + X25519) HPKE push payloads on iOS, macOS, and Android.
 ---
 
-FynnCloud includes a built-in **Zero-Knowledge HPKE Push broker** (`/api/push/devices`) so third-party apps never handle raw Apple APNs `.p8` keys or Firebase credentials, and external push relays never see plaintext notification titles, bodies, or keys.
+FynnCloud includes a built-in **Zero-Knowledge Post-Quantum HPKE Push broker** (`/api/push/devices`) so third-party apps never handle raw Apple APNs `.p8` keys or Firebase credentials, and external push relays never see plaintext notification titles, bodies, or keys.
 
-## 1. Declare Push Support in `manifest.json`
+## 1. Declare Push Permissions in `manifest.json`
 
 ```json
 {
   "permissions": ["notifications:send", "rtc:rooms"],
-  "push": {
-    "gateways": ["https://push.fynncloud.ch/v1/push"],
-    "voip": true
+  "native": {
+    "oauth": {
+      "redirect_uris": ["fynncloud-talk://auth"]
+    },
+    "push": {
+      "gateways": ["https://push.fynncloud.ch/v1/push"]
+    }
   }
 }
 ```
 
-- `push.gateways`: 1–5 public `https://` PushRelay URLs allowed for your companion clients. (Administrators can override per app with `PUSH_GATEWAY_OVERRIDES`.)
-- `push.voip`: Required alongside `notifications:send` + `rtc:rooms` to permit `apns-voip` registrations on iOS.
+- **`permissions: ["notifications:send"]`** is all that is required for standard push alerts — if you **omit `native.push`**, FynnCloud automatically defaults to the host's configured core push gateway (`https://push.fynncloud.ch/v1/push` or `PUSH_CORE_GATEWAYS`).
+- **`native.push.gateways`** *(optional, 1–5 public `https://` URLs)*: Only needed when your companion app runs its own PushRelay server. Administrators can override per app with `PUSH_GATEWAY_OVERRIDES`.
+- **iOS PushKit VoIP (`apns-voip`):** Automatically unlocked when `permissions` includes both **`notifications:send`** and **`rtc:rooms`** (no separate `push.voip` flag or scope).
 
 ---
 
-## 2. Generate Device X25519 Keypair & Register (`/api/push/devices`)
+## 2. Generate Device X-Wing Keypair & Register (`/api/push/devices`)
 
-On first launch (and whenever the OS rotates the push token), the native companion client generates a Curve25519 keypair (`Curve25519.KeyAgreement.PrivateKey`), stores the private key in the device Keychain / App Group Keychain (shared with your iOS `UNNotificationServiceExtension`), and registers the raw 32-byte base64 public key:
+On first launch (and whenever the OS rotates the push token), the native companion client generates an **X-Wing (`ML-KEM-768 + X25519`)** keypair (`XWingMLKEM768X25519.PrivateKey`), stores the private key in the device Keychain / App Group Keychain (shared with your iOS `UNNotificationServiceExtension`), and registers the raw **1,216-byte** base64 public key:
 
 ```http
 PUT /api/push/devices
@@ -39,7 +44,7 @@ Content-Type: application/json
   "target": "ch.fynncloud.talk",
   "token": "<64-256 lowercase hex APNs token>",
   "keyId": "k1-2026",
-  "publicKey": "<base64 of 32-byte raw X25519 public key>",
+  "publicKey": "<base64 of 1,216-byte X-Wing (ML-KEM-768 + X25519) public key>",
   "gatewayUrl": "https://push.fynncloud.ch/v1/push"
 }
 ```
@@ -49,7 +54,7 @@ Content-Type: application/json
 | Transport | Platforms | `target` Format | Token Format | Keypair Required? | Notes |
 | :--- | :--- | :--- | :--- | :---: | :--- |
 | `apns` | `ios`, `macos` | Bundle ID (must **not** end in `.voip` or `.pushkit.fileprovider`) | 64–256 even hex chars | **Yes** | Standard alert & silent background dismiss |
-| `apns-voip` | **`ios` only** | Must end with `.voip` | 64–256 even hex chars | **Yes** | Requires `notifications:send` + `rtc:rooms` + `push.voip: true` |
+| `apns-voip` | **`ios` only** | Must end with `.voip` | 64–256 even hex chars | **Yes** | Requires `notifications:send` + `rtc:rooms` |
 | `apns-fileprovider` | `ios`, `macos` | Must end with `.pushkit.fileprovider` | 64–256 even hex chars | Optional | Official core client only; optional `domain` (1–256 chars) |
 | `fcm` | `android` | Android package ID | 16–512 non-whitespace chars | **Yes** | Data-only HPKE encrypted push |
 | `unifiedpush` | `android` *(etc.)* | App target string | 1–512 non-whitespace chars | **Yes** | Requires server `PUSH_ALLOW_UNIFIEDPUSH=true` & public `https://` `gatewayUrl` |
@@ -62,16 +67,16 @@ Content-Type: application/json
 
 ---
 
-## 3. HPKE Encryption Wire Format (`PushCrypto`)
+## 3. Hybrid Post-Quantum HPKE Wire Format (`PushCrypto`)
 
-Whenever your backend sends or dismisses a notification via [`POST /api/apps/notifications`](/developer/apps/notifications-and-presence/), `PushDispatchService` automatically seals an `EncryptedPushPayload` (`v: 1`) individually for every registered device of each recipient:
+Whenever your backend sends or dismisses a notification via [`POST /api/apps/notifications`](/developer/apps/notifications-and-presence/), `PushDispatchService` seals an `EncryptedPushPayload` (`v: 1`) individually for every registered device of each recipient:
 
-- **Ciphersuite (RFC 9180 Base Mode):**
-  - KEM: `DHKEM(X25519, HKDF-SHA256)`
-  - KDF: `HKDF-SHA256`
-  - AEAD: `AES-256-GCM`
+- **Algorithm (`xwing-mlkem768-x25519`):**
+  - Ciphersuite: `XWingMLKEM768X25519_SHA256_AES_GCM_256` (hybrid `ML-KEM-768 + X25519` KEM, `HKDF-SHA256`, `AES-256-GCM`)
+  - Public key size: **1,216 bytes** (`1,184 B` ML-KEM-768 encapsulation key || `32 B` X25519 public key)
+  - Encapsulated key size: **1,120 bytes** (`1,088 B` ML-KEM-768 ciphertext || `32 B` ephemeral X25519 public key)
   - Domain info string: **`"fynncloud-push-v1"`** (UTF-8 bytes)
-- **Wire encoding (`ciphertext`):** `base64(encapsulatedKey[32 bytes] || aeadCiphertextAndTag)`
+- **Wire encoding (`ciphertext`):** `base64(encapsulatedKey[1,120 bytes] || aeadCiphertextAndTag)`
 - **Collapse ID:** `hex(SHA256("<appId>:<key>")[0..<16])` (32 lowercase hex chars — never exposes plaintext `key` to relays)
 - **Plaintext JSON (`EncryptedPushPayload` v1):**
 
@@ -102,20 +107,23 @@ For dismiss events (`POST /api/apps/notifications/dismiss`), `event` is `"dismis
 import CryptoKit
 import Foundation
 
-func decryptFynnCloudPush(ciphertextBase64: String, privateKey: Curve25519.KeyAgreement.PrivateKey) throws -> Data {
-    guard let wire = Data(base64Encoded: ciphertextBase64), wire.count > 32 + 16 else {
+@available(iOS 26.0, macOS 26.0, *)
+func decryptFynnCloudPush(
+    ciphertextBase64: String,
+    privateKey: XWingMLKEM768X25519.PrivateKey
+) throws -> Data {
+    let encapsulatedKeySize = 1120
+    let aeadTagSize = 16
+    guard let wire = Data(base64Encoded: ciphertextBase64),
+          wire.count > encapsulatedKeySize + aeadTagSize
+    else {
         throw NSError(domain: "PushCrypto", code: 1)
     }
-    let ciphersuite = HPKE.Ciphersuite(
-        kem: .Curve25519_HKDF_SHA256,
-        kdf: .HKDF_SHA256,
-        aead: .AES_GCM_256
-    )
-    let encapsulatedKey = wire.prefix(32)
-    let ciphertext = wire.dropFirst(32)
+    let encapsulatedKey = wire.prefix(encapsulatedKeySize)
+    let ciphertext = wire.dropFirst(encapsulatedKeySize)
     var recipient = try HPKE.Recipient(
         privateKey: privateKey,
-        ciphersuite: ciphersuite,
+        ciphersuite: .XWingMLKEM768X25519_SHA256_AES_GCM_256,
         info: Data("fynncloud-push-v1".utf8),
         encapsulatedKey: encapsulatedKey
     )

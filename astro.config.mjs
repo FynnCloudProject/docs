@@ -188,10 +188,10 @@ export default defineConfig({
             items: [
               { label: 'Overview', slug: 'developer' },
               {
-                label: 'Getting Started',
+                label: 'Start Here',
                 items: [
-                  { label: 'Architecture & Quickstart', slug: 'developer/apps/getting-started' },
-                  { label: 'Manifest Reference (v1)', slug: 'developer/apps/manifest' },
+                  { label: 'Quickstart & App Archetypes', slug: 'developer/apps/getting-started' },
+                  { label: 'Manifest Reference', slug: 'developer/apps/manifest' },
                 ],
               },
               {
@@ -216,7 +216,7 @@ export default defineConfig({
                 ],
               },
               {
-                label: 'Server Reference',
+                label: 'Core Backend Reference',
                 items: [
                   { label: 'Backend REST API', slug: 'developer/backend/rest-api' },
                   { label: 'SettingsService Internals', slug: 'developer/backend/settings-service' },

@@ -1,11 +1,11 @@
 ---
 title: Webhooks & Host Realtime (SSE)
-description: Discover host capabilities, receive HMAC-signed system webhooks, and fan out live app events through FynnCloud's host-multiplexed SSE stream (/api/events).
+description: Discover host capabilities, receive HMAC-SHA256 signed system webhooks, and fan out live app events through FynnCloud's host-multiplexed SSE stream (/api/events).
 ---
 
-FynnCloud lets your app backend react to Core user/group/file changes via signed webhooks and fan out live updates over the host's single per-tab SSE connection — without every app opening its own WebSocket per browser tab.
+FynnCloud lets your app backend react to Core user, group, and file changes via signed webhooks, and fan out live updates over the host's single per-tab SSE connection — without every app opening its own WebSocket per browser tab.
 
-All backend endpoints below authenticate with **`X-FynnCloud-App-ID`** + **`X-FynnCloud-App-Secret`** against `FYNNCLOUD_INTERNAL_API_URL` and are **exempt from per-IP `.api` rate limiting**.
+All backend endpoints below authenticate with **`X-FynnCloud-App-ID`** + **`X-FynnCloud-App-Secret`** against **`FYNNCLOUD_API_URL`** and are **exempt from per-IP `.api` rate limiting**.
 
 ## Capability Discovery (`GET /api/apps/capabilities`)
 
@@ -26,39 +26,84 @@ Before calling host features, query `GET /api/apps/capabilities` (no extra scope
 
 ---
 
-## 1. Signed Webhooks (`events`)
+## 1. Signed Webhooks (`webhooks`)
 
-Declare event subscriptions in `manifest.json`:
+Declare webhook subscriptions in `manifest.json`:
 
 ```json
 {
   "permissions": ["users:events", "files:all:read"],
-  "events": {
-    "endpoint": "/webhooks/fynncloud",
-    "subscriptions": ["user.created", "user.updated", "user.deleted", "group.members.changed", "file.uploaded"]
+  "webhooks": {
+    "endpoint": "/api/events/webhook",
+    "events": [
+      "user.created",
+      "user.updated",
+      "user.deleted",
+      "group.member_added",
+      "group.member_removed",
+      "file.created"
+    ]
   }
 }
 ```
 
-### Supported Events & Payload Schemas
+- `endpoint` defaults to `"/api/events/webhook"`.
+- Delivery retries up to **3 attempts** (`2s`, `4s` backoff) until your server responds with HTTP `2xx` (10s timeout, redirects disallowed).
 
-| Event | Required Scope | Payload Fields (`data`) |
+### Envelope Format
+
+Every webhook `POST` sends the same outer JSON envelope:
+
+```json
+{
+  "event": "file.created",
+  "timestamp": "2026-12-08T14:00:00Z",
+  "data": { ... }
+}
+```
+
+### Supported Events & Exact `data` Schemas
+
+Subscribing in `webhooks.events` is not sufficient on its own for broadcast system events — your app must also declare the required permission in `permissions`. In addition, Core automatically delivers **targeted app-owned events** (`notification.action`, `access_scope.grant_revoked`) directly to the owning app's webhook endpoint (`webhooks.endpoint`, defaulting to `/api/events/webhook`) without requiring you to list them in `webhooks.events`:
+
+| Event | Required Scope | `data` Payload Fields |
 | :--- | :--- | :--- |
-| `user.created`, `user.updated` | `users:events` | `{ id, username, displayName, avatarUpdatedAt, hasAvatar }` |
-| `user.deleted` | `users:events` | `{ id, username }` |
-| `group.members.changed` | `users:events` | `{ groupId, groupDeleted, memberIds }` *(Note: `group.updated` / `group.deleted` are not dispatched separately — deletions arrive with `groupDeleted: true`)* |
-| `file.uploaded`, `file.updated`, `file.deleted`, `file.moved` | `files:all:read` | File metadata envelope (`fileId`, `ownerId`, `name`, `parentId`, …) |
-| `notification.action` | `notifications:send` *(targeted to owning app)* | `{ userID, notificationId, key, actionId }` — fired automatically when a user clicks an action button on a host notification |
+| `file.created`, `file.updated`, `file.restored` | `files:all:read` | `{ fileID, name, size, contentType, parentID, userID }` |
+| `file.deleted` | `files:all:read` | `{ fileID, userID, permanent }` (`false` = moved to trash, `true` = permanent delete) |
+| `file.shared`, `file.unshared` | `files:all:read` | `{ fileID, shareType, userID }` (`shareType`: `"link"` \| `"internal"`) |
+| `file.favorited`, `file.unfavorited` | `files:all:read` | `{ fileID, isFavorite, userID }` |
+| `user.created`, `user.updated`, `user.deleted` | `users:events` | `{ userID, username, email?, displayName?, locale?, avatarUpdatedAt?, hasAvatar? }` |
+| `group.member_added`, `group.member_removed` | `users:events` | `{ groupID, groupName, userID, username?, displayName?, locale?, avatarUpdatedAt?, groupDeleted? }` *(when a group is deleted, `group.member_removed` is dispatched with `groupDeleted: true`)* |
+| `notification.action` | `notifications:send` *(targeted automatically; no subscription needed)* | `{ userID, notificationId, key, actionId }` — delivered only to the app that raised the notification |
+| `access_scope.grant_revoked` | `files:grants` *(targeted automatically; no subscription needed)* | `{ fileID, grantID, scopeKey, userID }` — delivered only to the owning app when a file owner/manager revokes an `app_scope` grant from Drive, permanently deletes the file, or scheduled trash cleanup purges it |
 
 ### Verifying Webhook Signatures
 
-Every webhook `POST` includes `X-FynnCloud-Signature: sha256=<hex>` computed as `HMAC-SHA256(FYNNCLOUD_APP_SECRET, rawBody)`. Always verify using constant-time comparison before processing.
+Every webhook includes:
+- `X-FynnCloud-Event: <event>`
+- `X-FynnCloud-App-ID: <appId>`
+- `X-FynnCloud-Signature: sha256=<hex>` computed as `HMAC-SHA256(FYNNCLOUD_APP_SECRET, rawRequestBody)`
+
+Always verify the signature against the **raw request bytes** using constant-time comparison before parsing or processing:
+
+```ts
+import crypto from 'node:crypto';
+
+export function verifyWebhookSignature(rawBody: Buffer, sigHeader: string | undefined, appSecret: string): boolean {
+  if (!sigHeader || !appSecret) return false;
+  const expected =
+    'sha256=' + crypto.createHmac('sha256', appSecret).update(rawBody).digest('hex');
+  const a = Buffer.from(sigHeader, 'utf8');
+  const b = Buffer.from(expected, 'utf8');
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+```
 
 ---
 
 ## 2. Host-Multiplexed Real-Time Events (`realtime:push`)
 
-Instead of opening a dedicated WebSocket or SSE connection per app per tab, apps with `realtime:push` publish events to `POST /api/apps/realtime/publish`. FynnCloud fans them out over Redis Pub/Sub to each recipient's single `GET /api/events` SSE stream, and the host web shell forwards only your app's events into your iframe via [`fynncloud.onRealtime()`](/developer/apps/app-bridge/).
+Instead of opening a dedicated WebSocket or SSE connection per app per tab, apps with `realtime:push` publish events to `POST ${FYNNCLOUD_API_URL}/api/apps/realtime/publish`. FynnCloud fans them out over Redis Pub/Sub to each recipient's single `GET /api/events` SSE stream, and the host web shell forwards only your app's events into your iframe via [`fynncloud.onRealtime()`](/developer/apps/app-bridge/).
 
 ### Publishing Events (`POST /api/apps/realtime/publish`)
 

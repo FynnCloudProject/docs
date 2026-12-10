@@ -1,23 +1,27 @@
 ---
 title: Developer Manual
-description: Build sandboxed containerized FynnCloud apps with @fynncloud/app-bridge, work with unified file access & AccessScopes, integrate Push/LiveKit/Realtime, and call the Backend REST API.
+description: Build containerized FynnCloud apps with manifest.json and @fynncloud/app-bridge, work with files and AccessScopes, integrate Push/LiveKit/Realtime, and call the Backend REST API.
 ---
 
 import { CardGrid, LinkCard } from '@astrojs/starlight/components';
 
-Welcome to the **FynnCloud Developer Manual**. FynnCloud's App Platform runs every third-party app inside an isolated, least-privilege OCI container behind FynnCloud's authenticating gateway — giving developers full freedom of language and stack (Node.js, Go, Rust, Python, Swift, static SPA) while enforcing tenant isolation, scoped JWTs, HMAC-signed identity proofs, and sandboxed opaque-origin iframes.
+Welcome to the **FynnCloud Developer Manual**.
 
-## Getting Started
+A FynnCloud app is an **HTTP server** in any language (Node.js, Go, Rust, Python, Swift, or a static SPA) packaged as an OCI container image, described by a declarative **`manifest.json`**, and run behind FynnCloud's authenticating gateway. Containers have no local persistent disk — instead, FynnCloud handles authentication, tenant isolation, PostgreSQL schema provisioning, file & object storage, realtime fan-out, and mobile push, so your app only implements its own domain logic.
+
+## Start Here
+
+New to building FynnCloud apps? Read these two pages first:
 
 <CardGrid>
   <LinkCard
-    title="Architecture & Quickstart"
-    description="Gateway request flow, local development with ./dev.sh, directory layout, and registering a dev app."
+    title="Quickstart & App Archetypes"
+    description="Understand the 4 app shapes, where persistent data lives, how requests flow through the gateway, and build a working app in 5 minutes."
     href="/developer/apps/getting-started/"
   />
   <LinkCard
-    title="Manifest Reference (v1)"
-    description="Complete app-manifest-v1.json schema: UI sidebar/background modes, file hooks, compatibility.apps, deploy clamps, OAuth, and Push."
+    title="Manifest Reference"
+    description="Complete app-manifest-v1.json reference: runtime, ui, file hooks, permissions, integrations, webhooks, gateway, and native clients."
     href="/developer/apps/manifest/"
   />
 </CardGrid>
@@ -27,22 +31,22 @@ Welcome to the **FynnCloud Developer Manual**. FynnCloud's App Platform runs eve
 <CardGrid>
   <LinkCard
     title="Authentication & Tokens"
-    description="Iframe AppAccessToken JWTs, App-Secret auth, App Passwords, native OAuth 2.0 PKCE, and Gateway HMAC-SHA256 verification."
+    description="Which credential to use where: iframe AppAccessToken JWTs, App-Secret auth, App Passwords, native OAuth 2.0 PKCE, and Gateway HMAC verification."
     href="/developer/apps/authentication/"
   />
   <LinkCard
     title="Permissions & API Allowlist"
-    description="Canonical reference for all 14 capability scopes, AppAuthorizationPolicy REST allowlist, App-Secret scopes, and the 409 upgrade consent gate."
+    description="All 15 capability scopes, the exact AppAuthorizationPolicy REST allowlist, App-Secret endpoints, and the 409 upgrade consent gate."
     href="/developer/apps/permissions/"
   />
   <LinkCard
     title="File Access, Grants & Attachments"
-    description="Unified roles and file_grants, drive vs context visibility, app-managed AccessScopes, capability attenuation, hidden attachments, and background file actions."
+    description="Unified roles and file_grants, drive vs context visibility, app-managed AccessScopes, capability attenuation, and hidden app attachments."
     href="/developer/files/access-and-grants/"
   />
   <LinkCard
     title="Multipart Uploads"
-    description="3-step resumable chunked upload protocol, Redis Lua byte guards, zero-byte completion, live revocation checks, and versioning quota rules."
+    description="3-step resumable chunked upload protocol, Redis Lua byte guards, zero-byte completion, and versioning quota rules."
     href="/developer/backend/multipart-uploads/"
   />
 </CardGrid>
@@ -52,12 +56,12 @@ Welcome to the **FynnCloud Developer Manual**. FynnCloud's App Platform runs eve
 <CardGrid>
   <LinkCard
     title="Frontend App Bridge SDK"
-    description="Exhaustive @fynncloud/app-bridge reference: BridgeContext, all 14 events, all 24 RPC/SDK methods, localStorage limits, and the media:capture relay."
+    description="Complete @fynncloud/app-bridge guide: fynncloud.fetch(), BridgeContext, host events, native modals/pickers, badges, and the media:capture relay."
     href="/developer/apps/app-bridge/"
   />
   <LinkCard
     title="Runtime, Storage & Cross-App Proxy"
-    description="Container hardening, isolated Postgres and volumes, injected env vars, CSP merging, and compatibility.apps cross-app calls."
+    description="Stateless container hardening, isolated PostgreSQL schemas, app-owned object storage (storage:app), public app pages (/p/<id>), CSP sandboxing, and cross-app integrations."
     href="/developer/apps/runtime-and-security/"
   />
   <LinkCard
@@ -72,7 +76,7 @@ Welcome to the **FynnCloud Developer Manual**. FynnCloud's App Platform runs eve
   />
   <LinkCard
     title="Zero-Knowledge Push (HPKE)"
-    description="Register mobile push devices on /api/push/devices and decrypt RFC 9180 X25519 / AES-256-GCM payloads on iOS, macOS, and Android."
+    description="Register mobile push devices on /api/push/devices and decrypt post-quantum X-Wing (ML-KEM-768 + X25519) HPKE push payloads."
     href="/developer/apps/push/"
   />
   <LinkCard
@@ -82,17 +86,19 @@ Welcome to the **FynnCloud Developer Manual**. FynnCloud's App Platform runs eve
   />
   <LinkCard
     title="Publishing & Catalog CI"
-    description="Catalog validation rules (SDK compatibility, monochrome SVG, hero >= 1280x720, multi-arch OCI digests) and admin lifecycle endpoints."
+    description="App Store submission checklist, automated CI checks, multi-arch OCI digest pinning, and admin lifecycle endpoints."
     href="/developer/apps/publishing/"
   />
 </CardGrid>
 
-## Server Reference
+## Core Backend Reference
+
+For contributors working on FynnCloud Server itself or integrating directly with Core REST endpoints:
 
 <CardGrid>
   <LinkCard
     title="Backend REST API"
-    description="Complete HTTP endpoint index across auth, files, access grants, apps, push, RTC, admin, and AIO system APIs."
+    description="HTTP endpoint index across auth, files, access grants, apps, push, RTC, admin, and AIO system APIs."
     href="/developer/backend/rest-api/"
   />
   <LinkCard

@@ -24,7 +24,7 @@ Configured via `RATE_LIMIT_ENABLED` (default `true`):
 - **`.share` (`60`/min):** Public share link unlock & guest access.
 - **`.api` (`300`/min):** Standard authenticated user API routes.
 - **`.ai` (`20`/min):** Ask AI chat endpoints.
-- **Exempt from `.api` rate limiter:** `GET /api/events`, `GET /api/sync/events`, and all app-secret routes under `/api/apps/{capabilities,access-scopes,attachments/:id,notifications,notifications/dismiss,badges,presence,presence/activity,realtime/publish}`.
+- **Exempt from `.api` rate limiter:** `GET /api/events`, `GET /api/sync/events`, and all app-secret routes under `/api/apps/{capabilities,access-scopes,access-scopes/grants,attachments/:id,storage,storage/**,notifications,notifications/dismiss,badges,presence,presence/activity,realtime/publish}`.
 
 ---
 
@@ -53,7 +53,7 @@ Configured via `RATE_LIMIT_ENABLED` (default `true`):
 | `POST` | `/api/auth/passkeys/login/start`, `/finish` | Public (`.auth`) | Passwordless Passkey login & Conditional UI autofill |
 | `GET` / `DELETE` | `/api/auth/passkeys`, `/passkeys/:id` | User | List or remove passkeys |
 | `GET` / `POST` / `DELETE` | `/api/auth/app-passwords`, `/app-passwords/:id` | User | Manage up to 50 `fc_app_*` app passwords |
-| `POST` | `/api/auth/app-passwords/verify` | App Secret | Exchange `{ username, password, app_id, app_secret }` → `{ token, expiresIn, user }` |
+| `POST` | `/api/auth/app-passwords/verify` | App Secret | Exchange `{ username, password }` + `X-FynnCloud-App-ID` / `X-FynnCloud-App-Secret` → `{ token, expiresIn }` |
 | `GET` / `POST` | `/api/auth/oauth/authorize`, `/token` | User / Public (`.auth`) | OAuth 2.0 PKCE (`fynncloud-desktop`, `fynncloud-ios`, `app:<id>[:<variant>]`) |
 | `GET` | `/api/auth/sso/providers` | Public | Discover enabled OIDC/LDAP/Header SSO providers |
 | `GET` | `/api/auth/sso/oidc/:key/login`, `/callback` | Public (`.auth`) | OIDC Authorization Code + PKCE login & callback |
@@ -65,10 +65,10 @@ Configured via `RATE_LIMIT_ENABLED` (default `true`):
 | Method | Path | Auth | Description |
 | :--- | :--- | :--- | :--- |
 | `GET` / `PATCH` | `/api/user/me`, `/api/user/quotas` | User / App (`user:read`, GET only) | Current profile & storage quota summary |
-| `GET` / `POST` / `DELETE` | `/api/user/:userID/avatar` | User / App (`user:read`, GET only) | Fetch, upload, or remove user avatar |
+| `GET` / `POST` / `DELETE` | `/api/user/:userID/avatar` | User / App (`user:read`, GET only) | Fetch, upload, or remove user avatar (256×256 alpha-preserving WebP/PNG) |
 | `PUT` | `/api/user/status` | User / App (`presence:write`) | Update manual presence mode & custom status note (≤ 100 chars) |
 | `GET` | `/api/presence` | User / App (`user:read`) | Resolve live presence & activity (`?userIds=...`, max 200) |
-| `GET` | `/api/directory/recipients`, `/groups` | User / App (`user:read`) | Search users & groups for sharing / collaboration |
+| `GET` | `/api/directory/recipients`, `/groups`, `/users/:userID/avatar` | User / App (`user:read`) / App Secret (`user:read`, or `groups:read` for `/groups`) | Search or batch-lookup (`?ids=...`, max 200) users, list groups, and fetch user avatars |
 | `GET` | `/api/directory/groups/:groupID/members` | Admin **or** App Secret (`groups:read`) | Resolve member UUIDs of a group (never exposed to browser `AppAccessToken`) |
 | `GET` | `/api/events` | User / App Token *(exempt from `.api` limit)* | Host SSE stream (`ready`, `notification.upsert`, `notification.dismiss`, `badge`, `presence.updated`, `app.realtime`) |
 | `GET` | `/api/notifications` | User | List active notifications |
@@ -102,19 +102,21 @@ Configured via `RATE_LIMIT_ENABLED` (default `true`):
 
 | Method | Path | Auth | Description |
 | :--- | :--- | :--- | :--- |
-| `GET` / `POST` / `PUT` / `DELETE` | `/api/apps`, `/install`, `/:id/update`, `/:id/enable`, `/:id/disable`, `/:id/restart`, `/:id`, `/:id/logs` | Admin | App lifecycle & container management |
-| `POST` | `/api/apps/:appId/token` | User | Mint scoped `AppAccessToken` (`{ token, expires_in }`) |
-| `GET` | `/api/apps/integrations` | App Token | Discover compatibility/availability of `compatibility.apps` targets |
+| `GET` | `/api/apps`, `/api/apps/:appId/icon`, `/api/apps/:appId/public` | Public / User | Healthy active app listing (private manifest fields stripped), SVG icon, and public app metadata (for UI apps opting in via `ui.public_pages: true`) |
+| `GET` / `POST` / `PATCH` / `DELETE` | `/api/admin/apps`, `/status`, `/install`, `/:appId/start`, `/:appId/stop`, `/:appId/restart`, `/:appId/rotate-secret`, `/:appId/compatibility`, `/:appId/storage-quota`, `/:appId` | Admin | App install/upgrade (`409` consent gate), container lifecycle, secret rotation, compatibility override, `storage:app` quota override, and uninstall |
+| `POST` | `/api/apps/:appId/token` | User / Share | Mint scoped `AppAccessToken` (`{ token, expires_in }`) |
+| `GET` | `/api/apps/integrations` | App Token | Discover compatibility/availability of `integrations` targets |
 | `ALL` | `/api/apps/:appId/proxy/**` | User / App Token / Cross-App Secret / `public_paths` | Authenticating App Gateway with HMAC-SHA256 identity signatures |
 | `GET` | `/api/apps/capabilities` | App Secret *(exempt)* | `{ notifications, badges, presence, events, realtime, push, accessScopes, attachments }` |
-| `GET` / `PUT` / `DELETE` | `/api/apps/access-scopes`, `/access-scopes/:scopeKey` | App Secret (`files:grants`, *exempt*) | List, idempotently upsert (`{ name, userIDs, groupIDs }`), or delete app-managed access scopes (delete cascades to revoke grants) |
+| `GET` / `PUT` / `DELETE` | `/api/apps/access-scopes`, `/access-scopes/grants`, `/access-scopes/:scopeKey` | App Secret (`files:grants`, *exempt*) | List scopes or active scope grants, idempotently upsert (`{ name, userIDs, groupIDs }`), or delete app-managed access scopes (delete cascades to revoke grants) |
 | `DELETE` | `/api/apps/attachments/:id` | App Secret (`files:attachments`, *exempt*) | Permanently delete a hidden attachment belonging to the calling app and release uploader quota (`403` on regular Drive files) |
-| `POST` | `/api/apps/notifications`, `/notifications/dismiss` | App Secret (`notifications:send`, *exempt*) | Upsert/dismiss persistent notifications & dispatch HPKE push |
+| `GET` / `PUT` / `DELETE` | `/api/apps/storage`, `/api/apps/storage/**` | App Secret (`storage:app`, *exempt*) | List (`?prefix=`), stream-upload (`?process=avatar` optional), stream-read (`ETag`/`Range`), or delete app-owned non-user objects |
+| `POST` | `/api/apps/notifications`, `/notifications/dismiss` | App Secret (`notifications:send`, *exempt*) | Upsert/dismiss persistent notifications & dispatch X-Wing HPKE push |
 | `PUT` | `/api/apps/badges` | App Secret (`notifications:send`, *exempt*) | Set or clear rail badges |
 | `GET` | `/api/apps/presence` | App Secret (`user:read`, *exempt*) | Query online users & resolved presence entries |
 | `PUT` | `/api/apps/presence/activity` | App Secret (`presence:write`, *exempt*) | Set elevated activity headline (`in_call`, `presenting`, `in_meeting`, `focus`; 15–300s TTL) |
 | `POST` | `/api/apps/realtime/publish` | App Secret (`realtime:push`, *exempt*, 4 MB cap) | Fan out app events to recipient browsers over `/api/events` |
-| `PUT` / `GET` / `DELETE` | `/api/push/devices`, `/devices/:deviceID`, `/devices/installation/:installationID` | User / App Token (`notifications:send`) | Register, list, or remove HPKE / FileProvider push devices |
+| `PUT` / `GET` / `DELETE` | `/api/push/devices`, `/devices/:deviceID`, `/devices/installation/:installationID` | User / App Token (`notifications:send`) | Register, list, or remove X-Wing HPKE / FileProvider push devices |
 | `GET` / `POST` / `DELETE` | `/api/rtc/status`, `/api/rtc/token`, `/api/rtc/rooms/:room/mute`, `/api/rtc/rooms/:room/participants/:identity` | App Secret (`rtc:rooms`) | LiveKit SFU status, isolated HS256 token minting, Twirp mute & kick |
 
 ---

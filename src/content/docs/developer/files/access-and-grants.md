@@ -65,11 +65,15 @@ Collaborative apps such as **FynnCloud Talk** should never request `files:all:wr
 - Core stores direct `userIDs` (`access_scope_users`) and linked `groupIDs` (`access_scope_groups`), evaluating group memberships (including `all_users`) dynamically at access-check time. When someone leaves the room or linked group, access to every file granted to that scope ends immediately.
 - **Deleting a scope (`DELETE /api/apps/access-scopes/:scopeKey`):** Atomically removes the scope and cascade-revokes every `file_grants` row pointing to it (`204 No Content`).
 
-### Handling Transient Failures & Drift (`GET /api/apps/access-scopes`)
+### Handling Transient Failures, Revocations & Drift
 
-Because an app mirrors container membership into Core, app backends should pair synchronous `PUT`/`DELETE` calls with:
-1. **An in-memory retry queue** (e.g. flushing failed `PUT`/`DELETE` room IDs every 15 seconds) so transient Core restarts heal automatically.
-2. **Periodic full reconciliation** (e.g. on boot and every 10 minutes): upsert every active local container, call `GET /api/apps/access-scopes` (which returns `[AccessScopeDTO]` owned by your app), and `DELETE` any orphaned remote scope whose container no longer exists locally.
+Because an app mirrors container membership into Core and references granted files locally, app backends should pair synchronous `PUT`/`DELETE` calls with:
+
+1. **Handling automatic `access_scope.grant_revoked` webhooks:** Whenever a file owner or manager revokes an `app_scope` grant from the Files Share dialog, permanently deletes the file, or scheduled trash cleanup purges it, Core automatically delivers a targeted **`access_scope.grant_revoked`** webhook (`{ fileID, grantID, scopeKey, userID }`) to your app's webhook endpoint — no `webhooks.events` subscription required (see [Webhooks & Host Realtime](/developer/apps/webhooks-and-realtime/)).
+2. **An in-memory retry queue** (e.g. flushing failed `PUT`/`DELETE` room IDs every 15 seconds) so transient Core restarts heal automatically.
+3. **Periodic full reconciliation** (e.g. on boot and every 10 minutes):
+   - Upsert every active local container, call **`GET /api/apps/access-scopes`** (returns `[AccessScopeDTO]` owned by your app), and `DELETE` any orphaned remote scope whose container no longer exists locally.
+   - Call **`GET /api/apps/access-scopes/grants`** (returns `[{ scopeKey, fileID, role }]` for every active `app_scope` grant targeting your scopes) to reconcile any revocation webhooks missed while your container was down.
 
 ### Attaching a Grant to a File (`POST /api/files/:fileID/access/grants`)
 

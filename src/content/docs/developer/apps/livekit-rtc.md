@@ -1,11 +1,11 @@
-    ---
+---
 title: Audio & Video Calls (LiveKit RTC)
 description: Mint app-isolated LiveKit SFU room tokens, handle graceful P2P fallback, and moderate active rooms via FynnCloud's /api/rtc/* broker.
 ---
 
 FynnCloud's **LiveKit RTC Broker** (`/api/rtc/*`) lets apps with audio/video calling mint participant tokens and moderate rooms without ever exposing LiveKit's master API secret or allowing cross-app room interference.
 
-Apps declaring **`rtc:rooms`** call `/api/rtc/*` from their **backend** using `X-FynnCloud-App-ID` + `X-FynnCloud-App-Secret`. Every room name is validated against `^[A-Za-z0-9._\-]{1,128}$` (disallowing `..`) and automatically isolated as **`app_<appId>_<room>`**.
+Apps declaring **`rtc:rooms`** call `/api/rtc/*` from their **backend** on `FYNNCLOUD_API_URL` using `X-FynnCloud-App-ID` + `X-FynnCloud-App-Secret`. Every room name is validated against `^[A-Za-z0-9._\-]{1,128}$` (disallowing `..`) and automatically isolated as **`app_<appId>_<room>`**.
 
 :::tip[Web browser media capture]
 Sandboxed opaque-origin web iframes cannot invoke `getUserMedia()` directly in Safari/Firefox. Declare **`media:capture`** alongside `rtc:rooms` to stream hardware mic/camera/screen tracks through the host WebRTC relay — see [Frontend App Bridge SDK](/developer/apps/app-bridge/#host-media-capture-relay-mediacapture).

@@ -22,7 +22,7 @@ Configure backups in **Administration → System → Backups** (requires Step-Up
 ### How Consistent Backups Work
 
 1. **Brief Write-Freeze:** While taking a snapshot, FynnCloud temporarily pauses write operations (returning `503 Service Unavailable` with `Retry-After: 5` on file/database writes) and skips nightly trash cleanup, while read access stays available.
-2. **Complete Snapshot:** AIO captures a consistent PostgreSQL dump (including roles), `/data/stack.yaml`, all user files and saved versions (`fynncloud_server_storage`), and installed app data volumes into a single encrypted `restic` snapshot.
+2. **Complete Snapshot:** AIO captures a consistent PostgreSQL dump (including `public` and all isolated `app_*` schemas & roles), `/data/stack.yaml`, and all user files, app attachments, and saved versions (`fynncloud_server_storage`) into a single encrypted `restic` snapshot.
 3. **Resume & Retention Cleanup:** Write access resumes immediately after the snapshot finishes, and older snapshots are pruned according to your retention settings (defaults: `7` daily, `4` weekly, `6` monthly).
 4. **Automated Weekly Verification:** AIO automatically runs a weekly integrity check (`restic check --read-data-subset=5%`) to catch corrupted backup data early. You can also run **Verify Backup Drill** anytime from **Administration → System → Backups**.
 
